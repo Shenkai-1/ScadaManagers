@@ -1,0 +1,3026 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SCADA Demo – Client-only (HTML/CSS/JS)</title>
+  <!-- Leaflet (Map) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Chart.js (Charts) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root{--bg:#0b1220;--surface:#0f172a;--muted:#94a3b8;--accent:#22d3ee;--text:#e2e8f0;--danger:#ef4444;--warn:#f59e0b;--ok:#10b981}
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;font-family:Inter,system-ui,Segoe UI,Arial;background:linear-gradient(180deg,#07111f,#0c162b);color:var(--text)}
+    .app{display:flex;height:100vh}
+    .sidebar{width:280px;background:linear-gradient(180deg,#0a1323,#0d1628);border-right:1px solid rgba(34,211,238,0.1);padding:20px 16px;overflow:auto;box-shadow:inset -1px 0 0 rgba(34,211,238,0.05)}
+    .brand{font-weight:800;color:var(--accent);letter-spacing:.5px;margin-bottom:12px;font-size:18px;text-shadow:0 0 10px rgba(34,211,238,0.3)}
+    .nav{display:flex;flex-direction:column;gap:8px}
+    .nav > button:not(.nav-sub){font-weight:500;position:relative;overflow:hidden;padding:12px 16px;font-size:14px}
+    .nav > button:not(.nav-sub):before{content:'';position:absolute;left:-100%;top:0;width:100%;height:100%;background:linear-gradient(90deg,transparent,rgba(34,211,238,0.1),transparent);transition:left 0.5s ease}
+    .nav > button:not(.nav-sub):hover:before{left:100%}
+    .nav > button:not(.nav-sub):hover{background:rgba(34,211,238,0.05);transform:translateX(2px)}
+    .nav > button:not(.nav-sub).active{background:linear-gradient(135deg,rgba(34,211,238,0.15),rgba(34,211,238,0.05));border-left:3px solid var(--accent);font-weight:600}
+    .nav button{background:transparent;border:0;color:#c7d2fe;text-align:left;padding:10px;border-radius:8px;cursor:pointer;transition:all 0.2s ease}
+    .nav button:hover{background:rgba(255,255,255,0.05);color:var(--accent)}
+    .nav button.active{background:rgba(34,211,238,0.1);color:var(--accent);box-shadow:0 0 0 1px rgba(34,211,238,0.2)}
+    .nav-submenu{margin-left:8px;margin-top:6px;margin-bottom:12px;border-left:2px solid rgba(34,211,238,0.1);padding:8px 0 8px 16px;background:rgba(0,0,0,0.1);border-radius:0 8px 8px 0;display:flex;flex-direction:column;gap:4px}
+    .nav-sub{padding:8px 12px !important;font-size:13px;color:#94a3b8 !important;margin:0;border-radius:6px !important;transition:all 0.2s ease;position:relative;width:100%;display:block}
+    .nav-sub:before{content:'';position:absolute;left:0;top:50%;transform:translateY(-50%);width:3px;height:0;background:var(--accent);transition:height 0.2s ease;border-radius:2px}
+    .nav-sub:hover{background:rgba(34,211,238,0.08) !important;color:#c7d2fe !important;transform:translateX(2px)}
+    .nav-sub:hover:before{height:16px}
+    .nav-sub.active{background:rgba(34,211,238,0.12) !important;color:var(--accent) !important;font-weight:500;transform:translateX(4px)}
+    .nav-sub.active:before{height:20px}
+    .main{flex:1;overflow:auto;padding:16px}
+    .header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+    .pill{font-size:12px;color:#0d1b2a;background:#0ea5a4;border-radius:999px;padding:4px 8px}
+    .grid{display:grid;gap:12px}
+    .g-3{grid-template-columns:repeat(3,1fr)}
+    .g-2{grid-template-columns:repeat(2,1fr)}
+    .g-4{grid-template-columns:repeat(4,1fr)}
+    .card{background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.06);border-radius:12px;padding:12px;box-shadow:0 8px 26px rgba(2,6,23,.35)}
+    h3{margin:4px 0 8px;font-size:16px}
+    .small{color:var(--muted);font-size:13px}
+    .table{width:100%;border-collapse:collapse}
+    .table th,.table td{padding:8px;border-bottom:1px dashed rgba(255,255,255,0.08);text-align:left;font-size:14px}
+    .btn{background:var(--accent);color:#06232c;border:0;border-radius:8px;padding:8px 10px;cursor:pointer}
+    .btn.ghost{background:transparent;color:#b6c3d1;border:1px solid rgba(255,255,255,.08)}
+    .btn.danger{background:var(--danger);color:#fff}
+    input,select,textarea{background:transparent;border:1px solid rgba(255,255,255,.1);border-radius:8px;color:var(--text);padding:8px}
+    .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .full{grid-column:1/-1}
+    #map{height:460px;border-radius:10px;overflow:hidden}
+    .badge{padding:2px 8px;border-radius:999px;font-size:12px}
+    .b-ok{background:rgba(16,185,129,.15);color:#34d399}
+    .b-warn{background:rgba(245,158,11,.15);color:#fbbf24}
+    .b-crit{background:rgba(239,68,68,.15);color:#f87171}
+    .toolbar{display:flex;gap:8px;flex-wrap:wrap}
+    /* Modal */
+    .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:50}
+    .modal{background:#0b1426;border:1px solid rgba(255,255,255,.06);border-radius:12px;max-width:720px;width:96%;padding:16px}
+    .modal h3{margin-top:0}
+    .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .form-grid .full{grid-column:1/-1}
+    /* Dashboard subtabs */
+    .dashboard-subtab{display:block}
+    #dashboardTabs button{background:transparent;border:0;color:#c7d2fe;padding:8px 12px;border-radius:6px;cursor:pointer}
+    #dashboardTabs button.active{background:rgba(34,211,238,0.1);color:var(--accent)}
+    .schedule-item{background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:8px;margin:4px 0;display:flex;justify-content:space-between;align-items:center}
+    .key-item{background:rgba(34,211,238,0.05);border:1px solid rgba(34,211,238,0.2);border-radius:8px;padding:6px;margin:4px 0;font-family:monospace;font-size:12px}
+    /* Notifications */
+    .notification{position:fixed;top:20px;right:20px;z-index:100;min-width:300px;max-width:500px;margin-bottom:10px;animation:slideIn 0.3s ease}
+    .notification-content{background:var(--surface);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:12px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 4px 12px rgba(0,0,0,0.3)}
+    .notification-info .notification-content{border-left:4px solid var(--accent)}
+    .notification-success .notification-content{border-left:4px solid var(--ok)}
+    .notification-warning .notification-content{border-left:4px solid var(--warn)}
+    .notification-error .notification-content{border-left:4px solid var(--danger)}
+    .notification-close{background:none;border:none;color:var(--muted);cursor:pointer;font-size:18px;padding:0;margin-left:10px}
+    .notification-close:hover{color:var(--text)}
+    @keyframes slideIn{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
+    /* Performance optimizations */
+    .card{will-change:transform;contain:layout}
+    .table{contain:layout}
+    /* Address Search Dropdown */
+    .address-search-container{position:relative;width:100%}
+    .address-suggestions{position:absolute;top:100%;left:0;right:0;background:var(--surface);border:1px solid rgba(255,255,255,0.1);border-radius:8px;max-height:200px;overflow-y:auto;z-index:100;display:none}
+    .address-suggestion{padding:8px 12px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,0.05);font-size:13px}
+    .address-suggestion:hover{background:rgba(34,211,238,0.1);color:var(--accent)}
+    .address-suggestion:last-child{border-bottom:none}
+    .address-search-loading{padding:8px 12px;text-align:center;color:var(--muted);font-size:12px;animation:pulse 1.5s ease-in-out infinite alternate}
+    @keyframes pulse{from{opacity:0.6}to{opacity:1}}
+    @media(max-width:1100px){.sidebar{display:none}.g-3,.g-4{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<div class="app">
+  <!-- LEFT NAVIGATION -->
+  <aside class="sidebar">
+    <div class="brand">SCADA Demo (Client)</div>
+    <div class="small" id="userInfo">Chưa đăng nhập</div>
+    <hr style="border:none;height:1px;background:linear-gradient(90deg,transparent,rgba(34,211,238,0.3),transparent);margin:16px 0"/>
+    <div class="nav" id="nav">
+      <button data-target="dashboard" class="active">1. Dashboard</button>
+      <div class="nav-submenu">
+        <button data-target="smartcb" class="nav-sub">🔌 Smart CB</button>
+        <button data-target="aircon" class="nav-sub">❄️ Máy Lạnh</button>
+        <button data-target="smartlock" class="nav-sub">🔐 Ổ khóa thông minh</button>
+      </div>
+      
+      <button data-target="control">2. Điều khiển</button>
+      <div class="nav-submenu">
+        <button data-target="control-cb" class="nav-sub">⚡ Điều khiển CB</button>
+        <button data-target="control-aircon" class="nav-sub">🌡️ Điều khiển Máy Lạnh</button>
+        <button data-target="control-smartlock" class="nav-sub">🔓 Điều khiển Ổ khóa</button>
+      </div>
+      
+      <button data-target="alarms">3. Cảnh báo & Sự kiện</button>
+      
+      <button data-target="management">4. Quản lý</button>
+      <div class="nav-submenu">
+        <button data-target="devices" class="nav-sub">📱 Thiết bị</button>
+        <button data-target="rooms" class="nav-sub">🏢 Phòng</button>
+        <!-- <button data-target="cb" class="nav-sub">🔧 CB chuyên sâu</button> -->
+      </div>
+      
+      <button data-target="reports">5. Báo cáo & Phân tích</button>
+      <div class="nav-submenu">
+        <button data-target="history" class="nav-sub">📊 Dữ liệu lịch sử</button>
+        <button data-target="map" class="nav-sub">🗺️ Bản đồ</button>
+      </div>
+      
+      <button data-target="system">6. Hệ thống</button>
+      
+      <button data-target="login">7. Đăng nhập / Đăng xuất</button>
+    </div>
+    <hr style="border:none;height:1px;background:linear-gradient(90deg,transparent,rgba(34,211,238,0.2),transparent);margin:20px 0 16px"/>
+    <div class="small" style="text-align:center;color:#6b7280;font-style:italic">
+      💾 Dữ liệu lưu trong <code style="color:var(--accent);background:rgba(34,211,238,0.1);padding:2px 6px;border-radius:4px">localStorage</code><br>
+      <span style="font-size:11px;opacity:0.7">không cần backend</span>
+    </div>
+  </aside>
+
+  <!-- MAIN AREA -->
+  <main class="main">
+    <div class="header">
+      <h2 id="pageTitle">Thời gian thực (Dashboard)</h2>
+      <div class="row">
+        <div class="small">Role: <b id="roleLabel">Guest</b></div>
+        <button class="btn ghost" id="btnBackup" title="Ctrl+S">📁 Backup</button>
+        <input type="file" id="fileImport" accept=".json" style="display:none"/>
+        <button class="btn ghost" id="btnRestore">📂 Restore</button>
+        <button class="btn ghost" id="btnRefresh" title="Ctrl+R">🔄 Refresh</button>
+        <button class="btn ghost" id="btnExportCSV">📊 Export CSV</button>
+      </div>
+    </div>
+
+    <section id="dashboard" class="page card">
+      <div class="row" style="margin-bottom:8px">
+        <select id="filterRoom"></select>
+        <select id="filterStatus">
+          <option value="all">Tất cả trạng thái</option>
+          <option value="ON">Đang bật (ON)</option>
+          <option value="OFF">Đang tắt (OFF)</option>
+          <option value="ALARM">ALARM</option>
+        </select>
+        <button class="btn ghost" id="btnClearFilters">Xóa lọc</button>
+      </div>
+
+      <div class="grid g-4">
+        <div class="card"><div class="small">Số phòng</div><h2 id="kRooms">-</h2></div>
+        <div class="card"><div class="small">Số thiết bị</div><h2 id="kDevices">-</h2></div>
+        <div class="card"><div class="small">Đang ON</div><h2 id="kOn">-</h2></div>
+        <div class="card"><div class="small">Đang OFF</div><h2 id="kOff">-</h2></div>
+      </div>
+
+      <div class="grid g-3" style="margin-top:10px">
+        <div class="card">
+          <h3>Thiết bị (Realtime)</h3>
+          <table class="table" id="tblRealtime"><thead><tr><th>Tên</th><th>Phòng</th><th>Loại</th><th>Trạng thái</th><th>Giá trị</th><th></th></tr></thead><tbody></tbody></table>
+        </div>
+        <div class="card">
+          <h3>Đồng hồ mô phỏng</h3>
+          <canvas id="gaugeChart" height="200"></canvas>
+        </div>
+        <div class="card">
+          <h3>Trend (20 điểm gần nhất)</h3>
+          <canvas id="lineChart" height="200"></canvas>
+        </div>
+        <div class="card full">
+          <h3>Event Log</h3>
+          <div id="eventLog" style="max-height:180px;overflow:auto"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Smart CB Dashboard -->
+    <section id="smartcb" class="page card" style="display:none">
+      <div class="grid g-3">
+        <div class="card">
+          <h3>Danh sách Smart CB</h3>
+          <table class="table" id="tblSmartCB">
+            <thead><tr><th>Tên</th><th>Phòng</th><th>Trạng thái</th><th>Dòng điện (A)</th><th>Điện áp (V)</th><th>Thao tác</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h3>Lịch bật/tắt CB</h3>
+          <div id="cbScheduleList" style="max-height:250px;overflow:auto"></div>
+          <button class="btn" id="btnAddCBSchedule" style="margin-top:8px">Thêm lịch</button>
+        </div>
+        <div class="card">
+          <h3>Thống kê CB</h3>
+          <div class="small">Tổng CB: <b id="statTotalCB">0</b></div>
+          <div class="small">Đang ON: <b id="statCBOn">0</b></div>
+          <div class="small">Đang OFF: <b id="statCBOff">0</b></div>
+          <div class="small">Có cảnh báo: <b id="statCBAlarm">0</b></div>
+          <canvas id="cbChart" height="200"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Air Conditioning Dashboard -->
+    <section id="aircon" class="page card" style="display:none">
+      <div class="grid g-3">
+        <div class="card">
+          <h3>Danh sách Máy Lạnh</h3>
+          <table class="table" id="tblAircon">
+            <thead><tr><th>Tên</th><th>Phòng</th><th>Trạng thái</th><th>Nhiệt độ hiện tại</th><th>Nhiệt độ đặt</th><th>Thao tác</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h3>Điều khiển nhanh</h3>
+          <div id="airconQuickControl"></div>
+        </div>
+        <div class="card">
+          <h3>Lịch điều khiển</h3>
+          <div id="airconScheduleList" style="max-height:200px;overflow:auto"></div>
+          <button class="btn" id="btnAddAirconSchedule" style="margin-top:8px">Thêm lịch</button>
+        </div>
+        <div class="card full">
+          <h3>Biểu đồ nhiệt độ</h3>
+          <canvas id="tempChart" height="200"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Smart Lock Dashboard -->
+    <section id="smartlock" class="page card" style="display:none">
+      <div class="grid g-3">
+        <div class="card">
+          <h3>Danh sách Ổ khóa</h3>
+          <table class="table" id="tblSmartLock">
+            <thead><tr><th>Tên</th><th>Phòng</th><th>Trạng thái</th><th>Key có thời hạn</th><th>Hết hạn lúc</th><th>Thao tác</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h3>Cấp key có thời hạn</h3>
+          <select id="lockSelect"></select>
+          <input id="keyDuration" type="number" placeholder="Thời hạn (phút)" value="60" style="margin-top:8px"/>
+          <input id="keyDescription" placeholder="Mô tả (tùy chọn)" style="margin-top:8px"/>
+          <button class="btn" id="btnGenerateKey" style="margin-top:8px">Tạo key</button>
+          
+          <h4 style="margin-top:16px">Key đang hoạt động</h4>
+          <div id="activeKeysList" style="max-height:150px;overflow:auto"></div>
+        </div>
+        <div class="card">
+          <h3>Lịch sử truy cập</h3>
+          <div id="lockAccessLog" style="max-height:250px;overflow:auto"></div>
+        </div>
+        <div class="card full">
+          <h3>Thống kê truy cập</h3>
+          <canvas id="lockChart" height="200"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <section id="alarms" class="page card" style="display:none">
+      <div class="grid g-2">
+        <div class="card">
+          <h3>Danh sách cảnh báo</h3>
+          <table class="table" id="tblAlarms"><thead><tr><th>Thiết bị</th><th>Phòng</th><th>Loại</th><th>Mức</th><th>Thời gian</th></tr></thead><tbody></tbody></table>
+        </div>
+        <div class="card">
+          <h3>Ngưỡng cảnh báo</h3>
+          <div class="row">
+            <select id="alarmDevice"></select>
+            <input id="alarmThreshold" type="number" placeholder="Ngưỡng (ví dụ 80)" />
+            <button class="btn" id="setThreshold">Lưu</button>
+            <button class="btn ghost" id="clearThreshold">Xóa</button>
+          </div>
+          <p class="small" style="margin-top:6px">Nếu giá trị &gt; ngưỡng ⇒ sinh cảnh báo.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Management Overview -->
+    <section id="management" class="page card" style="display:none">
+      <h3>Quản lý hệ thống</h3>
+      <div class="grid g-3">
+        <div class="card">
+          <h3>Quản lý thiết bị</h3>
+          <div class="small">Thêm, sửa, xóa và cấu hình các thiết bị trong hệ thống</div>
+          <div style="margin-top:12px">
+            <button class="btn" onclick="showPage('devices')">Quản lý thiết bị</button>
+            <div class="small" style="margin-top:8px">
+              Tổng thiết bị: <b id="mgmtDeviceCount">0</b><br>
+              CB: <b id="mgmtCBCount">0</b> | 
+              Máy lạnh: <b id="mgmtACCount">0</b> | 
+              Khóa: <b id="mgmtLockCount">0</b>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Quản lý phòng</h3>
+          <div class="small">Tổ chức và phân loại các khu vực, phòng ban</div>
+          <div style="margin-top:12px">
+            <button class="btn" onclick="showPage('rooms')">Quản lý phòng</button>
+            <div class="small" style="margin-top:8px">
+              Tổng phòng: <b id="mgmtRoomCount">0</b><br>
+              Phòng có thiết bị: <b id="mgmtActiveRoomCount">0</b>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Quản lý CB chuyên sâu</h3>
+          <div class="small">Theo dõi và quản lý chi tiết các CB trong hệ thống</div>
+          <div style="margin-top:12px">
+            <button class="btn" onclick="showPage('cb')">Quản lý CB</button>
+            <div class="small" style="margin-top:8px">
+              CB đang hoạt động: <b id="mgmtCBOnCount">0</b><br>
+              Tổng lần thao tác: <b id="mgmtCBOperationCount">0</b>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <div class="grid g-2" style="margin-top:12px">
+        <div class="card">
+          <h3>Thao tác nhanh</h3>
+          <div class="row">
+            <button class="btn" id="quickAddDevice">Thêm thiết bị mới</button>
+            <button class="btn ghost" id="quickAddRoom">Thêm phòng mới</button>
+          </div>
+          <div style="margin-top:8px">
+            <button class="btn ghost" onclick="loadSample()">Tải dữ liệu mẫu</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Tình trạng hệ thống</h3>
+          <div id="systemHealthStatus"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="control" class="page card" style="display:none">
+      <h3>Điều khiển thiết bị - Tổng quan</h3>
+      <div class="grid g-3">
+        <div class="card">
+          <h3>Điều khiển nhanh</h3>
+          <div class="row">
+            <button class="btn" onclick="showPage('control-cb')">Điều khiển CB</button>
+            <button class="btn" onclick="showPage('control-aircon')">Điều khiển Máy Lạnh</button>
+            <button class="btn" onclick="showPage('control-smartlock')">Điều khiển Ổ khóa</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Trạng thái thiết bị</h3>
+          <div id="controlOverviewList"></div>
+        </div>
+        <div class="card">
+          <h3>Lệnh gần đây</h3>
+          <div id="recentCommandsList" style="max-height:200px;overflow:auto"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CB Control Dashboard -->
+    <section id="control-cb" class="page card" style="display:none">
+      <div class="grid g-2">
+        <div class="card">
+          <h3>Điều khiển CB</h3>
+          <div id="cbControlList"></div>
+        </div>
+        <div class="card">
+          <h3>Điều khiển hàng loạt</h3>
+          <div class="row">
+            <select id="bulkCBRoom">
+              <option value="all">Tất cả phòng</option>
+            </select>
+            <button class="btn" id="bulkCBOn">Bật tất cả</button>
+            <button class="btn ghost" id="bulkCBOff">Tắt tất cả</button>
+          </div>
+          <div style="margin-top:12px">
+            <h4>Sequence Control</h4>
+            <div id="cbSequenceList"></div>
+            <button class="btn ghost" id="addCBSequence">Thêm sequence</button>
+          </div>
+        </div>
+      </div>
+      <div class="card full" style="margin-top:12px">
+        <h3>Lịch sử lệnh CB</h3>
+        <table class="table" id="tblCBCommands">
+          <thead><tr><th>Thời gian</th><th>CB</th><th>Lệnh</th><th>Người thực hiện</th><th>Kết quả</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Air Conditioning Control Dashboard -->
+    <section id="control-aircon" class="page card" style="display:none">
+      <div class="grid g-2">
+        <div class="card">
+          <h3>Điều khiển Máy Lạnh</h3>
+          <div id="airconControlList"></div>
+        </div>
+        <div class="card">
+          <h3>Cài đặt tập trung</h3>
+          <div>
+            <label class="small">Nhiệt độ chung</label>
+            <div class="row">
+              <input id="globalTemp" type="number" min="16" max="30" value="24"/>
+              <button class="btn" id="applyGlobalTemp">Áp dụng tất cả</button>
+            </div>
+          </div>
+          <div style="margin-top:12px">
+            <label class="small">Chế độ chung</label>
+            <div class="row">
+              <select id="globalMode">
+                <option value="cool">Làm lạnh</option>
+                <option value="heat">Sưởi ấm</option>
+                <option value="fan">Quạt</option>
+                <option value="auto">Tự động</option>
+              </select>
+              <button class="btn" id="applyGlobalMode">Áp dụng tất cả</button>
+            </div>
+          </div>
+          <div style="margin-top:12px">
+            <h4>Preset nhiệt độ</h4>
+            <div class="row">
+              <button class="btn ghost" onclick="applyTempPreset(18)">Lạnh (18°C)</button>
+              <button class="btn ghost" onclick="applyTempPreset(24)">Thoải mái (24°C)</button>
+              <button class="btn ghost" onclick="applyTempPreset(28)">Tiết kiệm (28°C)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card full" style="margin-top:12px">
+        <h3>Lịch sử lệnh Máy Lạnh</h3>
+        <table class="table" id="tblAirconCommands">
+          <thead><tr><th>Thời gian</th><th>Máy lạnh</th><th>Lệnh</th><th>Giá trị</th><th>Người thực hiện</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Smart Lock Control Dashboard -->
+    <section id="control-smartlock" class="page card" style="display:none">
+      <div class="grid g-2">
+        <div class="card">
+          <h3>Điều khiển Ổ khóa</h3>
+          <div id="lockControlList"></div>
+        </div>
+        <div class="card">
+          <h3>Quản lý Key nâng cao</h3>
+          <div>
+            <h4>Tạo Master Key</h4>
+            <div class="row">
+              <input id="masterKeyDuration" type="number" placeholder="Thời hạn (giờ)" value="24"/>
+              <button class="btn" id="createMasterKey">Tạo Master Key</button>
+            </div>
+            <div class="small">Master Key có thể mở tất cả khóa</div>
+          </div>
+          <div style="margin-top:12px">
+            <h4>Khóa khẩn cấp</h4>
+            <button class="btn danger" id="emergencyLockAll">Khóa tất cả ngay lập tức</button>
+            <button class="btn" id="emergencyUnlockAll">Mở khóa khẩn cấp</button>
+          </div>
+          <div style="margin-top:12px">
+            <h4>Key đang hoạt động</h4>
+            <div id="allActiveKeys" style="max-height:150px;overflow:auto"></div>
+          </div>
+        </div>
+      </div>
+      <div class="card full" style="margin-top:12px">
+        <h3>Lịch sử lệnh Ổ khóa</h3>
+        <table class="table" id="tblLockCommands">
+          <thead><tr><th>Thời gian</th><th>Khóa</th><th>Lệnh</th><th>Key ID</th><th>Người thực hiện</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="history" class="page card" style="display:none">
+      <h3>Lịch sử mô phỏng</h3>
+      <div class="row" style="margin-bottom:8px">
+        <button class="btn" id="downloadCSV">Tải CSV</button>
+        <button class="btn ghost" id="downloadJSON">Tải JSON</button>
+      </div>
+      <canvas id="histChart" height="130"></canvas>
+    </section>
+
+    <section id="reports" class="page card" style="display:none">
+      <h3>Báo cáo & Phân tích</h3>
+      <div class="grid g-3">
+        <div class="card">
+          <h3>Báo cáo thống kê</h3>
+          <div class="small">Phân tích hiệu suất và trạng thái thiết bị</div>
+          <div style="margin-top:12px">
+            <button class="btn" onclick="showPage('history')">Dữ liệu lịch sử</button>
+            <div class="small" style="margin-top:8px">
+              Xem biểu đồ xu hướng và tải dữ liệu CSV/JSON
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Bản đồ thiết bị</h3>
+          <div class="small">Hiển thị vị trí địa lý của các thiết bị</div>
+          <div style="margin-top:12px">
+            <button class="btn" onclick="showPage('map')">Xem bản đồ</button>
+            <div class="small" style="margin-top:8px">
+              Thiết bị có tọa độ: <b id="reportDeviceWithLocation">0</b>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Export dữ liệu</h3>
+          <div class="small">Xuất báo cáo và dữ liệu hệ thống</div>
+          <div style="margin-top:12px">
+            <button class="btn ghost" id="exportSystemReport">Xuất báo cáo tổng</button>
+            <button class="btn ghost" id="exportDeviceList">Xuất danh sách thiết bị</button>
+          </div>
+        </div>
+      </div>
+      
+      <div class="grid g-3" style="margin-top:12px">
+        <div class="card"><h3>% Online / Offline</h3><canvas id="pieOnline" height="180"></canvas></div>
+        <div class="card"><h3>ON vs OFF</h3><canvas id="pieOnOff" height="180"></canvas></div>
+        <div class="card"><h3>Thiết bị theo phòng</h3><canvas id="barByRoom" height="180"></canvas></div>
+      </div>
+    </section>
+
+    <section id="system" class="page card" style="display:none">
+      <div class="grid g-2">
+        <div class="card">
+          <h3>Người dùng</h3>
+          <table class="table" id="tblUsers"><thead><tr><th>Username</th><th>Role</th><th></th></tr></thead><tbody></tbody></table>
+          <div class="row" style="margin-top:8px">
+            <input id="newUserName" placeholder="username"/>
+            <select id="newUserRole"><option>Viewer</option><option>Operator</option><option>Engineer</option><option>Admin</option></select>
+            <button class="btn" id="addUser">Thêm</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Audit / Login log</h3>
+          <div id="loginLog" style="max-height:220px;overflow:auto"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="map" class="page card" style="display:none">
+      <div class="toolbar" style="margin-bottom:8px">
+        <select id="mapRoomFilter"></select>
+        <select id="mapTypeFilter"></select>
+        <select id="mapDeviceFocus"></select>
+        <button class="btn ghost" id="btnFitMap">Fit map</button>
+        <span class="small">(Click trên bản đồ để lấy Lat/Lng vào form Thiết bị khi đang mở modal)</span>
+      </div>
+      <div id="map"></div>
+      <p class="small">Vào mục <b>Thiết bị</b> để nhập <b>Địa chỉ/Lat/Lng</b> cho từng thiết bị. Marker sẽ lấy đúng tọa độ đó.</p>
+    </section>
+
+    <section id="cb" class="page card" style="display:none">
+      <h3>Quản lý CB</h3>
+      <div class="small">(CB chỉ là một <b>Loại thiết bị</b>. Bạn có thể thêm mới CB ngay trong mục Thiết bị → Loại = CB.)</div>
+      <table class="table" id="tblCB"><thead><tr><th>Tên</th><th>Phòng</th><th>Trạng thái</th><th>Số lần thao tác</th><th></th></tr></thead><tbody></tbody></table>
+      <div class="row" style="margin-top:8px"><button class="btn" id="quickAddCB">Thêm nhanh CB</button></div>
+    </section>
+
+    <section id="devices" class="page card" style="display:none">
+      <div class="toolbar" style="margin-bottom:8px">
+        <button class="btn" id="btnAddDevice">Thêm thiết bị</button>
+        <button class="btn ghost" id="btnLoadSample">Tải dữ liệu mẫu</button>
+        <select id="devRoomFilter"></select>
+        <select id="devTypeFilter"></select>
+        <input id="devSearch" placeholder="Tìm theo tên/địa chỉ…" />
+      </div>
+      <table class="table" id="tblDevices"><thead><tr><th>Tên</th><th>Loại</th><th>Phòng</th><th>Địa chỉ</th><th>Lat</th><th>Lng</th><th>Setpoint</th><th>Trạng thái</th><th></th></tr></thead><tbody></tbody></table>
+    </section>
+
+    <section id="rooms" class="page card" style="display:none">
+      <div class="row" style="margin-bottom:8px">
+        <button class="btn" id="btnAddRoom">Thêm phòng</button>
+      </div>
+      <table class="table" id="tblRooms"><thead><tr><th>Tên phòng</th><th>Mô tả</th><th>Số thiết bị</th><th></th></tr></thead><tbody></tbody></table>
+    </section>
+
+    <section id="login" class="page card" style="display:none">
+      <h3>Đăng nhập</h3>
+      <div class="row" style="gap:12px">
+        <input id="loginUser" placeholder="admin" />
+        <input id="loginPass" type="password" placeholder="admin" />
+        <button class="btn" id="doLogin">Đăng nhập</button>
+        <button class="btn ghost" id="btnGuest">Vào Guest</button>
+      </div>
+      <p class="small">Tài khoản mẫu: admin/admin, operator/op, viewer/view</p>
+    </section>
+  </main>
+</div>
+
+<!-- Modal Thiết bị (Add/Edit) -->
+<div class="modal-backdrop" id="devModal">
+  <div class="modal">
+    <h3 id="devModalTitle">Thiết bị</h3>
+    <div class="form-grid">
+      <input id="f_id" type="hidden" />
+      <div>
+        <label class="small">Tên</label>
+        <input id="f_name" placeholder="Ví dụ: CB-01"/>
+      </div>
+      <div>
+        <label class="small">Loại</label>
+        <select id="f_type">
+          <option>CB</option><option>Máy lạnh</option><option>Ổ khóa thông minh</option>
+        </select>
+      </div>
+      <div>
+        <label class="small">Phòng</label>
+        <select id="f_room"></select>
+      </div>
+      <div>
+        <label class="small">Setpoint</label>
+        <input id="f_setpoint" type="number" placeholder="100" />
+      </div>
+      <div class="full">
+        <label class="small">Tìm địa chỉ</label>
+        <div class="address-search-container">
+          <input id="f_address_search" placeholder="Nhập địa chỉ để tìm kiếm (VD: 123 Lê Lợi, Q1, TP.HCM)"/>
+          <div id="addressSuggestions" class="address-suggestions"></div>
+        </div>
+      </div>
+      <div class="full">
+        <label class="small">Địa chỉ hiển thị</label>
+        <input id="f_address" placeholder="Khu A, Tầng 1…"/>
+      </div>
+      <div>
+        <label class="small">Latitude</label>
+        <input id="f_lat" type="number" step="any" placeholder="10.776"/>
+      </div>
+      <div>
+        <label class="small">Longitude</label>
+        <input id="f_lng" type="number" step="any" placeholder="106.700"/>
+      </div>
+    </div>
+    <div class="row" style="justify-content:flex-end;margin-top:12px">
+      <button class="btn ghost" id="devCancel">Hủy</button>
+      <button class="btn" id="devSave">Lưu</button>
+    </div>
+    <div class="small" style="margin-top:6px">Mẹo: Mở tab <b>Bản đồ</b> và click lên map, toạ độ sẽ tự điền vào form này.</div>
+  </div>
+</div>
+
+<!-- Modal Lịch CB -->
+<div class="modal-backdrop" id="cbScheduleModal">
+  <div class="modal">
+    <h3>Lập lịch điều khiển CB</h3>
+    <div class="form-grid">
+      <div>
+        <label class="small">Chọn CB</label>
+        <select id="sched_cb_device"></select>
+      </div>
+      <div>
+        <label class="small">Hành động</label>
+        <select id="sched_cb_action">
+          <option value="ON">Bật</option>
+          <option value="OFF">Tắt</option>
+        </select>
+      </div>
+      <div>
+        <label class="small">Ngày</label>
+        <input id="sched_cb_date" type="date"/>
+      </div>
+      <div>
+        <label class="small">Giờ</label>
+        <input id="sched_cb_time" type="time"/>
+      </div>
+      <div class="full">
+        <label class="small">Mô tả</label>
+        <input id="sched_cb_desc" placeholder="Ví dụ: Bảo trì định kỳ"/>
+      </div>
+    </div>
+    <div class="row" style="justify-content:flex-end;margin-top:12px">
+      <button class="btn ghost" id="cbScheduleCancel">Hủy</button>
+      <button class="btn" id="cbScheduleSave">Lưu lịch</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Lịch Máy Lạnh -->
+<div class="modal-backdrop" id="airconScheduleModal">
+  <div class="modal">
+    <h3>Lập lịch điều khiển Máy Lạnh</h3>
+    <div class="form-grid">
+      <div>
+        <label class="small">Chọn Máy Lạnh</label>
+        <select id="sched_ac_device"></select>
+      </div>
+      <div>
+        <label class="small">Hành động</label>
+        <select id="sched_ac_action">
+          <option value="ON">Bật</option>
+          <option value="OFF">Tắt</option>
+          <option value="TEMP">Đặt nhiệt độ</option>
+        </select>
+      </div>
+      <div>
+        <label class="small">Nhiệt độ (°C)</label>
+        <input id="sched_ac_temp" type="number" min="16" max="30" value="24"/>
+      </div>
+      <div>
+        <label class="small">Ngày</label>
+        <input id="sched_ac_date" type="date"/>
+      </div>
+      <div>
+        <label class="small">Giờ</label>
+        <input id="sched_ac_time" type="time"/>
+      </div>
+      <div>
+        <label class="small">Lặp lại</label>
+        <select id="sched_ac_repeat">
+          <option value="none">Không lặp</option>
+          <option value="daily">Hàng ngày</option>
+          <option value="weekly">Hàng tuần</option>
+        </select>
+      </div>
+    </div>
+    <div class="row" style="justify-content:flex-end;margin-top:12px">
+      <button class="btn ghost" id="airconScheduleCancel">Hủy</button>
+      <button class="btn" id="airconScheduleSave">Lưu lịch</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Chi tiết điều khiển Máy Lạnh -->
+<div class="modal-backdrop" id="airconControlModal">
+  <div class="modal">
+    <h3 id="airconControlTitle">Điều khiển Máy Lạnh</h3>
+    <input id="ctrl_ac_id" type="hidden"/>
+    <div class="form-grid">
+      <div class="full">
+        <h4 id="ctrl_ac_name">-</h4>
+        <div class="small">Phòng: <span id="ctrl_ac_room">-</span></div>
+        <div class="small">Trạng thái: <span id="ctrl_ac_status">-</span></div>
+      </div>
+      <div>
+        <label class="small">Nhiệt độ hiện tại</label>
+        <div id="ctrl_ac_current_temp" style="font-size:24px;color:var(--accent)">-°C</div>
+      </div>
+      <div>
+        <label class="small">Nhiệt độ đặt</label>
+        <input id="ctrl_ac_set_temp" type="number" min="16" max="30" step="1"/>
+      </div>
+      <div>
+        <label class="small">Chế độ</label>
+        <select id="ctrl_ac_mode">
+          <option value="cool">Làm lạnh</option>
+          <option value="heat">Sưởi ấm</option>
+          <option value="fan">Quạt</option>
+          <option value="auto">Tự động</option>
+        </select>
+      </div>
+      <div>
+        <label class="small">Tốc độ quạt</label>
+        <select id="ctrl_ac_fan">
+          <option value="low">Thấp</option>
+          <option value="med">Trung bình</option>
+          <option value="high">Cao</option>
+          <option value="auto">Tự động</option>
+        </select>
+      </div>
+    </div>
+    <div class="row" style="justify-content:space-between;margin-top:12px">
+      <div class="row">
+        <button class="btn" id="ctrl_ac_power">Bật/Tắt</button>
+        <button class="btn ghost" id="ctrl_ac_reset">Reset</button>
+      </div>
+      <div class="row">
+        <button class="btn ghost" id="airconControlCancel">Đóng</button>
+        <button class="btn" id="airconControlSave">Lưu cài đặt</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ================== STATE & STORAGE ==================
+const STORAGE_KEY='scada_full_v4';
+let state={
+  users:[
+    {username:'admin',password:'admin',role:'Admin'},
+    {username:'operator',password:'op',role:'Operator'},
+    {username:'viewer',password:'view',role:'Viewer'}
+  ],
+  currentUser:null,
+  rooms:[], // {id,name,desc}
+  devices:[], // {id,name,type,roomId,lat,lng,address,online,status,value,unit,setpoint,cbCount,alarm,acMode,acFan,acSetTemp,lockKey,lockExpiry}
+  thresholds:{}, // deviceId -> number
+  history:[], // {t,id,value}
+  events:[], // {t,text}
+  loginLog:[],
+  schedules:[], // {id,deviceId,type,action,datetime,repeat,temp,desc,active}
+  lockKeys:[], // {id,deviceId,key,createdAt,expiryAt,description,used}
+  lockAccess:[], // {deviceId,timestamp,keyId,success,method}
+  commands:[], // {timestamp,deviceId,deviceName,action,value,user,result,type}
+  sequences:[] // {id,name,steps,active} - for sequence control
+};
+function save(){localStorage.setItem(STORAGE_KEY,JSON.stringify(state))}
+function load(){const s=localStorage.getItem(STORAGE_KEY); if(s){state=JSON.parse(s)} else {save();}}
+load();
+
+// Utils
+const uid=(p='id')=>p+Math.random().toString(36).slice(2,9);
+const now=()=>new Date().toLocaleString();
+function logEvent(text){state.events.unshift({t:now(),text}); if(state.events.length>300) state.events.pop(); save(); renderEventLog();}
+
+// ================== SAMPLE DATA ==================
+function loadSample(){state.rooms=[
+  {id:uid('r'),name:'Phòng Điện A',desc:'Tủ điện khu A'},
+  {id:uid('r'),name:'Bơm - Tầng 1',desc:'Phòng bơm nước'},
+  {id:uid('r'),name:'Khu Sản xuất',desc:'Dây chuyền 1'},
+  {id:uid('r'),name:'Phòng Họp A',desc:'Phòng họp tầng 2'},
+  {id:uid('r'),name:'Kho tài liệu',desc:'Khu lưu trữ'}
+];
+state.devices=[
+  {id:uid('d'),name:'CB-1',type:'CB',roomId:state.rooms[0].id,lat:10.776,lng:106.70,address:'Tòa A, Q.1',online:true,status:'ON',value:120,unit:'A',setpoint:200,cbCount:5},
+  {id:uid('d'),name:'CB-2',type:'CB',roomId:state.rooms[0].id,lat:10.777,lng:106.699,address:'Tủ MC-A',online:true,status:'OFF',value:0,unit:'A',setpoint:100,cbCount:2},
+  {id:uid('d'),name:'Máy lạnh-1',type:'Máy lạnh',roomId:state.rooms[3].id,lat:10.778,lng:106.702,address:'Phòng họp A',online:true,status:'ON',value:24,unit:'°C',setpoint:24,cbCount:0,acMode:'cool',acFan:'auto',acSetTemp:24},
+  {id:uid('d'),name:'Máy lạnh-2',type:'Máy lạnh',roomId:state.rooms[2].id,lat:10.774,lng:106.704,address:'Khu sản xuất',online:true,status:'OFF',value:28,unit:'°C',setpoint:26,cbCount:0,acMode:'cool',acFan:'med',acSetTemp:26},
+  {id:uid('d'),name:'Khóa phòng họp',type:'Ổ khóa thông minh',roomId:state.rooms[3].id,lat:10.775,lng:106.701,address:'Cửa phòng họp A',online:true,status:'LOCKED',value:1,unit:'',setpoint:1,cbCount:0,lockKey:'',lockExpiry:0},
+  {id:uid('d'),name:'Khóa kho tài liệu',type:'Ổ khóa thông minh',roomId:state.rooms[4].id,lat:10.773,lng:106.703,address:'Cửa kho tài liệu',online:true,status:'LOCKED',value:1,unit:'',setpoint:1,cbCount:0,lockKey:'',lockExpiry:0}
+];
+state.schedules=[];
+state.lockKeys=[];
+state.lockAccess=[];
+state.commands=[];
+state.sequences=[];
+save(); renderAll(); logEvent('Tải dữ liệu mẫu');}
+
+// ================== NAVIGATION ==================
+const nav=document.getElementById('nav');
+nav.addEventListener('click',e=>{
+  const btn=e.target.closest('button[data-target]'); 
+  if(!btn) return; 
+  const tgt=btn.dataset.target; 
+  
+  if(tgt==='login'){ 
+    if(state.currentUser){logout();} 
+    showPage('login'); 
+    return;
+  } 
+  
+  // Clear active states
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.remove('active')); 
+  btn.classList.add('active');
+  
+  // If it's a sub nav, also activate dashboard
+  if(btn.classList.contains('nav-sub')){
+    document.querySelector('#nav button[data-target="dashboard"]').classList.add('active');
+  }
+  
+  showPage(tgt);
+});
+
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.style.display='none'); 
+  const el=document.getElementById(id); 
+  if(el){
+    el.style.display='block'; 
+    
+    // Update page title
+    const btn = document.querySelector(`#nav button[data-target="${id}"]`);
+    if(btn) {
+      let title = btn.innerText.replace(/[├─└─]/g, '').trim();
+      document.getElementById('pageTitle').innerText = title;
+    }
+  }
+  
+  if(id==='map'){ 
+    setTimeout(()=>{initMap(); fitMap();},0); 
+  }
+  
+  // Render specific page content
+  if(id==='smartcb') renderSmartCB();
+  else if(id==='aircon') renderAircon();
+  else if(id==='smartlock') renderSmartLock();
+  else if(id==='control') renderControlOverview();
+  else if(id==='control-cb') renderCBControl();
+  else if(id==='control-aircon') renderAirconControl();
+  else if(id==='control-smartlock') renderLockControl();
+  
+  renderAll();
+}
+
+// ================== RENDER HELPERS ==================
+function roomName(id){return state.rooms.find(r=>r.id===id)?.name||'—'}
+function renderKPI(){
+  document.getElementById('kRooms').innerText=state.rooms.length;
+  document.getElementById('kDevices').innerText=state.devices.length;
+  const on=state.devices.filter(d=>d.status==='ON'||d.status==='OK').length;
+  document.getElementById('kOn').innerText=on;
+  document.getElementById('kOff').innerText=state.devices.length-on;
+}
+
+function renderRealtime(){
+  const tbody=document.querySelector('#tblRealtime tbody');
+  const rsel=document.getElementById('filterRoom');
+  const ssel=document.getElementById('filterStatus');
+  // build filters
+  rsel.innerHTML='<option value="all">Tất cả phòng</option>'+state.rooms.map(r=>`<option value="${r.id}">${r.name}</option>`).join('');
+  const roomFilter=rsel.value||'all';
+  const statusFilter=ssel.value||'all';
+  const list=state.devices.filter(d=> (roomFilter==='all'||d.roomId===roomFilter) && (statusFilter==='all'||(statusFilter==='ALARM'?d.alarm: (d.status===(statusFilter==='ON'?'ON':statusFilter)))) );
+  tbody.innerHTML=list.map(d=>`<tr><td>${d.name}</td><td>${roomName(d.roomId)}</td><td>${d.type}</td><td>${renderStatus(d)}</td><td>${d.value} ${d.unit||''}</td><td><button class="btn ghost" onclick="openDevice('${d.id}')">Chi tiết</button></td></tr>`).join('');
+}
+function renderStatus(d){
+  if(d.alarm) return `<span class="badge b-crit">ALARM</span>`;
+  if(d.status==='ON'||d.status==='OK') return `<span class="badge b-ok">${d.status}</span>`;
+  if(d.status==='OFF') return `<span class="badge b-warn">OFF</span>`;
+  return d.status||'-';
+}
+function renderEventLog(){const el=document.getElementById('eventLog'); el.innerHTML=state.events.map(e=>`<div>${e.t} — ${e.text}</div>`).join('');}
+
+function renderAlarms(){
+  const tbody=document.querySelector('#tblAlarms tbody');
+  const rows=[];
+  state.devices.forEach(d=>{
+    const thr=state.thresholds[d.id];
+    if(typeof thr!=='undefined' && d.value>thr){rows.push({d,lv:'Critical',type:'Over Threshold'})}
+    if(d.alarm){rows.push({d,lv:'Warning',type:'Device Alarm'})}
+  });
+  tbody.innerHTML=rows.map(a=>`<tr><td>${a.d.name}</td><td>${roomName(a.d.roomId)}</td><td>${a.type}</td><td>${a.lv}</td><td>${now()}</td></tr>`).join('');
+  document.getElementById('alarmDevice').innerHTML = state.devices.map(d=>`<option value="${d.id}">${d.name}</option>`).join('');
+}
+
+function renderControls(){
+  const wrap=document.getElementById('controlList');
+  wrap.innerHTML='';
+  state.devices.forEach(d=>{
+    const card=document.createElement('div'); card.className='card'; card.style.minWidth='260px';
+    card.innerHTML=`<h3>${d.name}</h3>
+      <div class="small">${d.type} • ${roomName(d.roomId)}</div>
+      <div class="small">${d.address?('📍 '+d.address):''}</div>
+      <div style="margin-top:6px">Trạng thái: ${renderStatus(d)}</div>
+      <div>Giá trị: <b>${d.value} ${d.unit||''}</b></div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn" onclick="toggleDevice('${d.id}')">Toggle</button>
+        <button class="btn ghost" onclick="resetDevice('${d.id}')">Reset</button>
+      </div>`;
+    wrap.appendChild(card);
+  });
+}
+
+function renderSystem(){
+  const tbody=document.querySelector('#tblUsers tbody');
+  tbody.innerHTML=state.users.map((u,i)=>`<tr><td>${u.username}</td><td>${u.role}</td><td><button class="btn ghost" onclick="delUser(${i})">Xóa</button></td></tr>`).join('');
+  const log=document.getElementById('loginLog');
+  log.innerHTML=(state.loginLog||[]).map(x=>`<div>${x}</div>`).join('');
+}
+
+function renderCB(){
+  const tbody=document.querySelector('#tblCB tbody');
+  const cbs=state.devices.filter(d=>d.type==='CB');
+  tbody.innerHTML=cbs.map(d=>`<tr><td>${d.name}</td><td>${roomName(d.roomId)}</td><td>${renderStatus(d)}</td><td>${d.cbCount||0}</td><td><button class="btn" onclick="toggleCB('${d.id}')">Bật/Tắt</button></td></tr>`).join('');
+}
+
+function renderDeviceAdmin(){
+  const roomSel=document.getElementById('devRoomFilter');
+  roomSel.innerHTML='<option value="all">Lọc phòng</option>'+state.rooms.map(r=>`<option value="${r.id}">${r.name}</option>`).join('');
+  const typeSel=document.getElementById('devTypeFilter');
+  const types=[...new Set(state.devices.map(d=>d.type))];
+  typeSel.innerHTML='<option value="all">Lọc loại</option>'+types.map(t=>`<option>${t}</option>`).join('');
+
+  const kw=document.getElementById('devSearch').value?.toLowerCase()||'';
+  const rf=roomSel.value||'all'; const tf=typeSel.value||'all';
+
+  const tbody=document.querySelector('#tblDevices tbody');
+  const list=state.devices.filter(d=> (rf==='all'||d.roomId===rf) && (tf==='all'||d.type===tf) && (!kw || `${d.name} ${d.address||''}`.toLowerCase().includes(kw)) );
+  tbody.innerHTML=list.map((d,i)=>`<tr><td>${d.name}</td><td>${d.type}</td><td>${roomName(d.roomId)}</td><td>${d.address||''}</td><td>${(d.lat??'').toString().slice(0,9)}</td><td>${(d.lng??'').toString().slice(0,9)}</td><td>${d.setpoint||''}</td><td>${renderStatus(d)}</td><td><button class="btn" onclick="openDevModal('${d.id}')">Sửa</button> <button class="btn danger" onclick="delDeviceById('${d.id}')">Xóa</button></td></tr>`).join('');
+}
+
+function renderRooms(){
+  const tbody=document.querySelector('#tblRooms tbody');
+  tbody.innerHTML=state.rooms.map((r,i)=>`<tr><td>${r.name}</td><td>${r.desc||''}</td><td>${state.devices.filter(d=>d.roomId===r.id).length}</td><td><button class="btn" onclick="editRoom(${i})">Sửa</button> <button class="btn danger" onclick="delRoom(${i})">Xóa</button></td></tr>`).join('');
+  // filters
+  document.getElementById('filterRoom').innerHTML='<option value="all">Tất cả phòng</option>'+state.rooms.map(r=>`<option value="${r.id}">${r.name}</option>`).join('');
+  document.getElementById('mapRoomFilter').innerHTML='<option value="all">Tất cả phòng</option>'+state.rooms.map(r=>`<option value="${r.id}">${r.name}</option>`).join('');
+  document.getElementById('mapDeviceFocus').innerHTML='<option value="none">Chọn thiết bị để focus</option>'+state.devices.map(d=>`<option value="${d.id}">${d.name}</option>`).join('');
+  // type filter on map
+  const types=[...new Set(state.devices.map(d=>d.type))];
+  document.getElementById('mapTypeFilter').innerHTML='<option value="all">Tất cả loại</option>'+types.map(t=>`<option>${t}</option>`).join('');
+}
+
+// ================== CHARTS ==================
+let gaugeChart,lineChart,histChart,pieOnline,pieOnOff,barByRoom,cbChart,tempChart,lockChart;
+function initCharts(){
+  gaugeChart=new Chart(document.getElementById('gaugeChart'),{type:'doughnut',data:{labels:['Value','Remain'],datasets:[{data:[50,50]}]},options:{cutout:'70%',plugins:{legend:{display:false}}}});
+  lineChart=new Chart(document.getElementById('lineChart'),{type:'line',data:{labels:[],datasets:[{label:'Power',data:[],fill:true}]},options:{plugins:{legend:{display:false}}}});
+  histChart=new Chart(document.getElementById('histChart'),{type:'line',data:{labels:[],datasets:[{label:'History',data:[]} ]}});
+  pieOnline=new Chart(document.getElementById('pieOnline'),{type:'pie',data:{labels:['Online','Offline'],datasets:[{data:[1,1]}]}});
+  pieOnOff=new Chart(document.getElementById('pieOnOff'),{type:'pie',data:{labels:['ON','OFF'],datasets:[{data:[1,1]}]}});
+  barByRoom=new Chart(document.getElementById('barByRoom'),{type:'bar',data:{labels:[],datasets:[{label:'Thiết bị',data:[]} ]}});
+  
+  // CB Chart
+  const cbCanvas = document.getElementById('cbChart');
+  if(cbCanvas) cbChart=new Chart(cbCanvas,{type:'doughnut',data:{labels:['ON','OFF','Alarm'],datasets:[{data:[1,1,1],backgroundColor:['#10b981','#f59e0b','#ef4444']}]},options:{cutout:'60%'}});
+  
+  // Temperature Chart
+  const tempCanvas = document.getElementById('tempChart');
+  if(tempCanvas) tempChart=new Chart(tempCanvas,{type:'line',data:{labels:[],datasets:[{label:'Nhiệt độ',data:[],borderColor:'#22d3ee',fill:false}]},options:{scales:{y:{min:15,max:35}}}});
+  
+  // Lock Chart
+  const lockCanvas = document.getElementById('lockChart');
+  if(lockCanvas) lockChart=new Chart(lockCanvas,{type:'bar',data:{labels:['Hôm nay','Hôm qua','3 ngày trước'],datasets:[{label:'Số lần truy cập',data:[5,8,3],backgroundColor:'#22d3ee'}]}});
+}
+function updateCharts(){
+  const first=state.devices[0]; const primary=first?first.value:0; const sp=first?.setpoint||100;
+  if(gaugeChart){gaugeChart.data.datasets[0].data=[primary,Math.max(0,sp-primary)]; gaugeChart.update();}
+  if(lineChart){ const t=new Date().toLocaleTimeString(); lineChart.data.labels.push(t); lineChart.data.datasets[0].data.push(primary); if(lineChart.data.labels.length>20){lineChart.data.labels.shift(); lineChart.data.datasets[0].data.shift();} lineChart.update();}
+  if(histChart){ const last=state.history.slice(-30); histChart.data.labels=last.map(h=>new Date(h.t).toLocaleTimeString()); histChart.data.datasets[0].data=last.map(h=>h.value); histChart.update();}
+  if(pieOnline){ const online=state.devices.filter(d=>d.online!==false).length; pieOnline.data.datasets[0].data=[online,Math.max(0,state.devices.length-online)]; pieOnline.update(); }
+  if(pieOnOff){ const on=state.devices.filter(d=>d.status==='ON'||d.status==='OK').length; pieOnOff.data.datasets[0].data=[on,Math.max(0,state.devices.length-on)]; pieOnOff.update(); }
+  if(barByRoom){ const labels=state.rooms.map(r=>r.name); const counts=state.rooms.map(r=>state.devices.filter(d=>d.roomId===r.id).length); barByRoom.data.labels=labels; barByRoom.data.datasets[0].data=counts; barByRoom.update(); }
+  
+  // Update CB Chart
+  if(cbChart){
+    const cbs=state.devices.filter(d=>d.type==='CB');
+    const onCount=cbs.filter(d=>d.status==='ON').length;
+    const offCount=cbs.filter(d=>d.status==='OFF').length;
+    const alarmCount=cbs.filter(d=>d.alarm).length;
+    cbChart.data.datasets[0].data=[onCount,offCount,alarmCount];
+    cbChart.update();
+  }
+  
+  // Update Temperature Chart
+  if(tempChart){
+    const acs=state.devices.filter(d=>d.type==='Máy lạnh');
+    if(acs.length>0){
+      const t=new Date().toLocaleTimeString();
+      tempChart.data.labels.push(t);
+      tempChart.data.datasets[0].data.push(acs[0].value);
+      if(tempChart.data.labels.length>20){
+        tempChart.data.labels.shift();
+        tempChart.data.datasets[0].data.shift();
+      }
+      tempChart.update();
+    }
+  }
+}
+
+// ================== MAP (Leaflet) ==================
+let map, markers={};
+function initMap(){
+  const el=document.getElementById('map'); if(!el) return;
+  if(!map){ map=L.map('map'); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map); map.setView([10.776,106.7],13);
+    map.on('click',(e)=>{ // nếu modal đang mở thì fill lat/lng
+      if(document.getElementById('devModal').style.display==='flex'){
+        document.getElementById('f_lat').value=e.latlng.lat.toFixed(6);
+        document.getElementById('f_lng').value=e.latlng.lng.toFixed(6);
+      }
+    });
+  }
+  setTimeout(()=>map.invalidateSize(),50);
+  renderMapMarkers();
+}
+function typeColor(t){
+  if(t==='CB'||t==='Máy cắt'||t==='Recloser') return 'red';
+  if(t==='Bơm'||t==='Quạt') return 'blue';
+  if(t==='Temp'||t==='Meter') return 'orange';
+  if(t==='Máy biến áp'||t==='Tụ bù') return 'purple';
+  return 'gray';
+}
+function renderMapMarkers(){ if(!map) return; Object.values(markers).forEach(m=>map.removeLayer(m)); markers={};
+  const roomFilter=document.getElementById('mapRoomFilter').value||'all';
+  const typeFilter=document.getElementById('mapTypeFilter').value||'all';
+  const list=state.devices.filter(d=> (roomFilter==='all'||d.roomId===roomFilter) && (typeFilter==='all'||d.type===typeFilter) && (typeof d.lat==='number' && typeof d.lng==='number'));
+  list.forEach(d=>{ const color=d.alarm?'red':(d.status==='ON'?'green':d.status==='OFF'?'orange':typeColor(d.type)); const marker=L.circleMarker([d.lat,d.lng],{radius:8,fillColor:color,color:'#000',weight:1,fillOpacity:.9}).addTo(map).bindPopup(`<b>${d.name}</b><br/>${d.type} • ${roomName(d.roomId)}<br/>${renderStatus(d)}<br/>${d.value} ${d.unit||''}<br/>${d.address?('📍 '+d.address):''}<br/><small>Lat: ${d.lat}, Lng: ${d.lng}</small>`); markers[d.id]=marker; });
+  const focusSel=document.getElementById('mapDeviceFocus');
+  focusSel.onchange=()=>{ const id=focusSel.value; if(id==='none') return; const d=state.devices.find(x=>x.id===id); if(d && typeof d.lat==='number' && typeof d.lng==='number'){ map.setView([d.lat,d.lng],17); if(markers[id]) markers[id].openPopup(); } };
+}
+function fitMap(){ if(!map) return; const list=Object.values(markers); if(list.length===0){map.setView([10.776,106.7],13); return;} const group=L.featureGroup(list); map.fitBounds(group.getBounds().pad(0.2)); }
+
+// ================== ACTIONS ==================
+function openDevice(id){const d=state.devices.find(x=>x.id===id); alert(`${d.name}\nPhòng: ${roomName(d.roomId)}\nType: ${d.type}\nStatus: ${d.status}\nValue: ${d.value} ${d.unit||''}\nĐịa chỉ: ${d.address||''}\nLat: ${d.lat||''}\nLng: ${d.lng||''}`);}
+
+function toggleDevice(id){ const d=state.devices.find(x=>x.id===id); if(!d) return; if(!can('toggle')) return alert('Bạn không có quyền điều khiển'); d.status=(d.status==='ON'?'OFF':'ON'); if(['CB','Máy cắt','Recloser'].includes(d.type)) d.cbCount=(d.cbCount||0)+1; logEvent(`Toggle ${d.name} -> ${d.status}`); save(); renderAll(); }
+function resetDevice(id){ const d=state.devices.find(x=>x.id===id); if(!d) return; if(!can('reset')) return alert('Bạn không có quyền reset'); d.value=d.setpoint||0; logEvent(`Reset ${d.name}`); save(); renderAll(); }
+function toggleCB(id){ toggleDevice(id); }
+
+// thresholds
+document.getElementById('setThreshold').addEventListener('click',()=>{const id=document.getElementById('alarmDevice').value; const thr=Number(document.getElementById('alarmThreshold').value); if(!id||!thr) return alert('Chọn thiết bị & nhập ngưỡng'); state.thresholds[id]=thr; save(); renderAlarms(); alert('Đã lưu');});
+document.getElementById('clearThreshold').addEventListener('click',()=>{const id=document.getElementById('alarmDevice').value; delete state.thresholds[id]; save(); renderAlarms();});
+
+// ===== MODAL CRUD THIẾT BỊ =====
+const devModal=document.getElementById('devModal');
+function openDevModal(id=null){
+  document.getElementById('devModalTitle').innerText=id?'Sửa thiết bị':'Thêm thiết bị';
+  document.getElementById('f_id').value=id||'';
+  const roomSel=document.getElementById('f_room');
+  roomSel.innerHTML=state.rooms.map(r=>`<option value="${r.id}">${r.name}</option>`).join('');
+  if(id){ const d=state.devices.find(x=>x.id===id);
+    document.getElementById('f_name').value=d.name;
+    document.getElementById('f_type').value=d.type;
+    document.getElementById('f_room').value=d.roomId||state.rooms[0]?.id;
+    document.getElementById('f_setpoint').value=d.setpoint||'';
+    document.getElementById('f_address').value=d.address||'';
+    document.getElementById('f_lat').value=d.lat??'';
+    document.getElementById('f_lng').value=d.lng??'';
+    document.getElementById('f_address_search').value=d.address||'';
+  } else {
+    document.getElementById('f_name').value='';
+    document.getElementById('f_type').value='CB';
+    document.getElementById('f_room').value=state.rooms[0]?.id||'';
+    document.getElementById('f_setpoint').value='100';
+    document.getElementById('f_address').value='';
+    document.getElementById('f_lat').value='';
+    document.getElementById('f_lng').value='';
+    document.getElementById('f_address_search').value='';
+  }
+  devModal.style.display='flex';
+  setupAddressSearch(); // Initialize address search functionality
+}
+function closeDevModal(){devModal.style.display='none'}
+
+// ================== ADDRESS SEARCH ==================
+let searchTimeout;
+function setupAddressSearch() {
+  const searchInput = document.getElementById('f_address_search');
+  const suggestionsDiv = document.getElementById('addressSuggestions');
+  
+  searchInput.addEventListener('input', (e) => {
+    clearTimeout(searchTimeout);
+    const query = e.target.value.trim();
+    
+    if (query.length < 3) {
+      suggestionsDiv.style.display = 'none';
+      return;
+    }
+    
+    // Show loading
+    suggestionsDiv.innerHTML = '<div class="address-search-loading">🔍 Đang tìm kiếm...</div>';
+    suggestionsDiv.style.display = 'block';
+    
+    searchTimeout = setTimeout(() => {
+      searchAddress(query);
+    }, 300);
+  });
+  
+  // Hide suggestions when clicking outside
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.address-search-container')) {
+      suggestionsDiv.style.display = 'none';
+    }
+  });
+}
+
+async function searchAddress(query) {
+  const suggestionsDiv = document.getElementById('addressSuggestions');
+  
+  try {
+    // Sử dụng Nominatim OpenStreetMap API (miễn phí)
+    const response = await fetch(
+      `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=5&q=${encodeURIComponent(query + ', Vietnam')}`
+    );
+    
+    if (!response.ok) throw new Error('Network error');
+    
+    const results = await response.json();
+    
+    if (results.length === 0) {
+      suggestionsDiv.innerHTML = '<div class="address-search-loading">Không tìm thấy địa chỉ nào</div>';
+      return;
+    }
+    
+    suggestionsDiv.innerHTML = results.map(result => `
+      <div class="address-suggestion" onclick="selectAddress('${result.lat}', '${result.lon}', '${escapeHtml(result.display_name)}')">
+        <div><strong>${escapeHtml(result.display_name.split(',')[0])}</strong></div>
+        <div style="font-size:11px;color:var(--muted)">${escapeHtml(result.display_name)}</div>
+      </div>
+    `).join('');
+    
+  } catch (error) {
+    console.error('Address search error:', error);
+    suggestionsDiv.innerHTML = '<div class="address-search-loading">❌ Lỗi tìm kiếm. Thử lại sau.</div>';
+    
+    // Fallback: Tìm kiếm một số địa chỉ mẫu ở Việt Nam
+    setTimeout(() => {
+      const sampleAddresses = [
+        { name: 'TP. Hồ Chí Minh', lat: '10.8231', lon: '106.6297', display: 'Thành phố Hồ Chí Minh, Việt Nam' },
+        { name: 'Hà Nội', lat: '21.0285', lon: '105.8542', display: 'Hà Nội, Việt Nam' },
+        { name: 'Đà Nẵng', lat: '16.0471', lon: '108.2068', display: 'Đà Nẵng, Việt Nam' },
+        { name: 'Cần Thơ', lat: '10.0452', lon: '105.7469', display: 'Cần Thơ, Việt Nam' }
+      ];
+      
+      const matchedSamples = sampleAddresses.filter(addr => 
+        addr.name.toLowerCase().includes(query.toLowerCase())
+      );
+      
+      if (matchedSamples.length > 0) {
+        suggestionsDiv.innerHTML = matchedSamples.map(addr => `
+          <div class="address-suggestion" onclick="selectAddress('${addr.lat}', '${addr.lon}', '${addr.display}')">
+            <div><strong>${addr.name}</strong></div>
+            <div style="font-size:11px;color:var(--muted)">${addr.display}</div>
+          </div>
+        `).join('');
+      }
+    }, 1000);
+  }
+}
+
+function selectAddress(lat, lng, displayName) {
+  document.getElementById('f_lat').value = parseFloat(lat).toFixed(6);
+  document.getElementById('f_lng').value = parseFloat(lng).toFixed(6);
+  document.getElementById('f_address').value = displayName.split(',').slice(0, 2).join(',');
+  document.getElementById('f_address_search').value = displayName;
+  document.getElementById('addressSuggestions').style.display = 'none';
+  
+  showNotification(`Đã chọn: ${displayName.split(',')[0]}`, 'success');
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+document.getElementById('devCancel').addEventListener('click',closeDevModal);
+document.getElementById('devSave').addEventListener('click',()=>{
+  const id=document.getElementById('f_id').value||null;
+  const name=document.getElementById('f_name').value.trim();
+  const type=document.getElementById('f_type').value;
+  const roomId=document.getElementById('f_room').value;
+  const setpoint=parseFloat(document.getElementById('f_setpoint').value)||0;
+  const address=document.getElementById('f_address').value.trim();
+  const lat=parseFloat(document.getElementById('f_lat').value);
+  const lng=parseFloat(document.getElementById('f_lng').value);
+  if(!name){alert('Nhập tên');return}
+  if(id){ const i=state.devices.findIndex(x=>x.id===id); if(i>=0){ state.devices[i]={...state.devices[i],name,type,roomId,setpoint,address,lat:isNaN(lat)?undefined:lat,lng:isNaN(lng)?undefined:lng}; }}
+  else{ 
+    let unit = 'A'; // Default for CB
+    let defaultValue = Math.round(Math.random()*200); // Default current for CB
+    
+    if(type === 'Máy lạnh') {
+      unit = '°C';
+      defaultValue = 20 + Math.round(Math.random()*10); // 20-30°C
+    } else if(type === 'Ổ khóa thông minh') {
+      unit = '';
+      defaultValue = 1; // 1 = locked, 0 = unlocked
+    }
+    
+    state.devices.push({
+      id:uid('d'),name,type,roomId,setpoint,address,
+      lat:isNaN(lat)?undefined:lat,lng:isNaN(lng)?undefined:lng,
+      online:true,status:type==='Ổ khóa thông minh'?'LOCKED':'ON',
+      value:defaultValue,unit,cbCount:0,
+      // Specific properties for each type
+      acMode:type==='Máy lạnh'?'cool':undefined,
+      acFan:type==='Máy lạnh'?'auto':undefined,
+      acSetTemp:type==='Máy lạnh'?24:undefined,
+      lockKey:type==='Ổ khóa thông minh'?'':undefined,
+      lockExpiry:type==='Ổ khóa thông minh'?0:undefined
+    }); 
+  }
+  save(); closeDevModal(); renderAll(); logEvent((id?'Sửa':'Thêm')+` thiết bị ${name}`);
+});
+
+function delDeviceById(id){ if(!can('editDevice')) return alert('Không có quyền'); if(!confirm('Xóa thiết bị?')) return; const i=state.devices.findIndex(d=>d.id===id); if(i>=0){const name=state.devices[i].name; state.devices.splice(i,1); save(); renderAll(); logEvent('Xóa thiết bị '+name);} }
+
+// device buttons
+document.getElementById('btnAddDevice').addEventListener('click',()=>{ if(!can('editDevice')) return alert('Không có quyền'); if(state.rooms.length===0){alert('Hãy tạo Phòng trước'); return;} openDevModal(); });
+document.getElementById('btnLoadSample').addEventListener('click',()=>{ if(!confirm('Ghi đè dữ liệu hiện tại bằng dữ liệu mẫu?')) return; loadSample(); });
+document.getElementById('devRoomFilter').addEventListener('change',renderDeviceAdmin);
+document.getElementById('devTypeFilter').addEventListener('change',renderDeviceAdmin);
+document.getElementById('devSearch').addEventListener('input',renderDeviceAdmin);
+
+// quick add CB in CB tab
+document.getElementById('quickAddCB').addEventListener('click',()=>{ if(!can('editDevice')) return alert('Không có quyền'); openDevModal(); document.getElementById('f_type').value='CB'; });
+
+// room CRUD
+document.getElementById('btnAddRoom').addEventListener('click',()=>{ if(!can('editRoom')) return alert('Không có quyền'); const name=prompt('Tên phòng'); if(!name) return; const desc=prompt('Mô tả')||''; state.rooms.push({id:uid('r'),name,desc}); save(); renderAll();});
+function editRoom(i){ if(!can('editRoom')) return alert('Không có quyền'); const r=state.rooms[i]; const name=prompt('Tên',r.name)||r.name; const desc=prompt('Mô tả',r.desc||'')||r.desc; state.rooms[i]={...r,name,desc}; save(); renderAll();}
+function delRoom(i){ if(!can('editRoom')) return alert('Không có quyền'); const r=state.rooms[i]; if(state.devices.some(d=>d.roomId===r.id)) return alert('Không thể xóa: còn thiết bị trong phòng'); if(!confirm('Xóa phòng?')) return; state.rooms.splice(i,1); save(); renderAll();}
+
+// users
+document.getElementById('addUser').addEventListener('click',()=>{ if(!can('manageUser')) return alert('Không có quyền'); const u=document.getElementById('newUserName').value.trim(); const role=document.getElementById('newUserRole').value; if(!u) return alert('Nhập username'); state.users.push({username:u,password:'1234',role}); save(); renderSystem();});
+function delUser(i){ if(!can('manageUser')) return alert('Không có quyền'); const u=state.users[i]; if(!confirm('Xóa user '+u.username+'?')) return; state.users.splice(i,1); save(); renderSystem(); logEvent('Xóa user '+u.username);}
+
+// login
+function doLogin(){ const u=document.getElementById('loginUser').value.trim(); const p=document.getElementById('loginPass').value; const user=state.users.find(x=>x.username===u&&x.password===p); if(user){ state.currentUser={username:user.username,role:user.role}; state.loginLog.unshift(`${now()} - ${user.username} logged in (${user.role})`); save(); logEvent('Login: '+user.username); showPage('dashboard'); document.getElementById('roleLabel').innerText=user.role; document.getElementById('userInfo').innerText=`${user.username} (${user.role})`; } else alert('Sai tài khoản/mật khẩu'); }
+function guestLogin(){ state.currentUser={username:'guest',role:'Viewer'}; save(); logEvent('Guest login'); showPage('dashboard'); document.getElementById('roleLabel').innerText='Viewer'; document.getElementById('userInfo').innerText='guest (Viewer)'; }
+function logout(){ if(state.currentUser){ logEvent('Logout: '+state.currentUser.username);} state.currentUser=null; save(); document.getElementById('roleLabel').innerText='Guest'; document.getElementById('userInfo').innerText='Chưa đăng nhập'; }
+
+document.getElementById('doLogin').addEventListener('click',doLogin);
+document.getElementById('btnGuest').addEventListener('click',guestLogin);
+
+// Export
+function downloadCSV(){ const rows=[['time','device','value']]; state.history.forEach(h=>{const d=state.devices.find(x=>x.id===h.id); rows.push([new Date(h.t).toISOString(),d?d.name:h.id,h.value]);}); const csv=rows.map(r=>r.map(c=>`"${(''+c).replace(/"/g,'""')}"`).join(',')).join('\n'); const blob=new Blob([csv],{type:'text/csv'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='history.csv'; a.click(); URL.revokeObjectURL(url);} 
+function downloadJSON(){ const blob=new Blob([JSON.stringify(state.history)],{type:'application/json'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='history.json'; a.click(); URL.revokeObjectURL(url); }
+
+document.getElementById('downloadCSV').addEventListener('click',downloadCSV);
+document.getElementById('downloadJSON').addEventListener('click',downloadJSON);
+document.getElementById('btnExportCSV').addEventListener('click',downloadCSV);
+
+document.getElementById('btnClearFilters').addEventListener('click',()=>{document.getElementById('filterRoom').value='all'; document.getElementById('filterStatus').value='all'; renderRealtime();});
+document.getElementById('mapRoomFilter').addEventListener('change',()=>{renderMapMarkers(); fitMap();});
+document.getElementById('mapTypeFilter').addEventListener('change',()=>{renderMapMarkers(); fitMap();});
+document.getElementById('btnFitMap').addEventListener('click',fitMap);
+
+// Management page event listeners
+document.getElementById('quickAddDevice').addEventListener('click',()=>{ 
+  if(!can('editDevice')) return alert('Không có quyền'); 
+  if(state.rooms.length===0){alert('Hãy tạo Phòng trước'); return;} 
+  openDevModal(); 
+});
+document.getElementById('quickAddRoom').addEventListener('click',()=>{ 
+  if(!can('editRoom')) return alert('Không có quyền'); 
+  const name=prompt('Tên phòng'); 
+  if(!name) return; 
+  const desc=prompt('Mô tả')||''; 
+  state.rooms.push({id:uid('r'),name,desc}); 
+  save(); 
+  renderAll();
+  showNotification(`Đã thêm phòng: ${name}`, 'success');
+});
+
+// Reports page event listeners
+document.getElementById('exportSystemReport').addEventListener('click',()=>{
+  const report = {
+    timestamp: new Date(),
+    summary: {
+      totalDevices: state.devices.length,
+      totalRooms: state.rooms.length,
+      onlineDevices: state.devices.filter(d => d.online).length,
+      devicesByType: {
+        CB: state.devices.filter(d => d.type === 'CB').length,
+        'Máy lạnh': state.devices.filter(d => d.type === 'Máy lạnh').length,
+        'Ổ khóa thông minh': state.devices.filter(d => d.type === 'Ổ khóa thông minh').length
+      }
+    },
+    devices: state.devices,
+    rooms: state.rooms,
+    recentEvents: state.events.slice(0, 50)
+  };
+  
+  const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `scada_system_report_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showNotification('Đã xuất báo cáo hệ thống', 'success');
+});
+
+document.getElementById('exportDeviceList').addEventListener('click',()=>{
+  const deviceList = state.devices.map(d => ({
+    name: d.name,
+    type: d.type,
+    room: roomName(d.roomId),
+    status: d.status,
+    value: `${d.value} ${d.unit || ''}`,
+    address: d.address,
+    online: d.online ? 'Yes' : 'No'
+  }));
+  
+  const csvContent = [
+    'Name,Type,Room,Status,Value,Address,Online',
+    ...deviceList.map(d => `"${d.name}","${d.type}","${d.room}","${d.status}","${d.value}","${d.address || ''}","${d.online}"`)
+  ].join('\n');
+  
+  const blob = new Blob([csvContent], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `device_list_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showNotification('Đã xuất danh sách thiết bị', 'success');
+});
+
+document.getElementById('mapDeviceFocus').addEventListener('change',()=>{const id=mapDeviceFocus.value; if(id==='none') return; const d=state.devices.find(x=>x.id===id); if(d && typeof d.lat==='number' && typeof d.lng==='number'){ map.setView([d.lat,d.lng],17); if(markers[id]) markers[id].openPopup(); }});
+
+function renderDashboardSubtab(subtab){
+  if(subtab==='smartcb') renderSmartCB();
+  else if(subtab==='aircon') renderAircon();
+  else if(subtab==='smartlock') renderSmartLock();
+}
+
+// ================== SMART CB ==================
+function renderSmartCB(){
+  const cbs=state.devices.filter(d=>d.type==='CB');
+  const tbody=document.querySelector('#tblSmartCB tbody');
+  tbody.innerHTML=cbs.map(d=>`<tr>
+    <td>${d.name}</td>
+    <td>${roomName(d.roomId)}</td>
+    <td>${renderStatus(d)}</td>
+    <td>${d.value} ${d.unit||'A'}</td>
+    <td>${Math.round(220+Math.random()*20)} V</td>
+    <td>
+      <button class="btn" onclick="toggleDevice('${d.id}')">Bật/Tắt</button>
+      <button class="btn ghost" onclick="openCBScheduleModal('${d.id}')">Lịch</button>
+    </td>
+  </tr>`).join('');
+  
+  // Statistics
+  document.getElementById('statTotalCB').innerText=cbs.length;
+  document.getElementById('statCBOn').innerText=cbs.filter(d=>d.status==='ON').length;
+  document.getElementById('statCBOff').innerText=cbs.filter(d=>d.status==='OFF').length;
+  document.getElementById('statCBAlarm').innerText=cbs.filter(d=>d.alarm).length;
+  
+  // Schedules
+  const cbSchedules=state.schedules.filter(s=>s.type==='CB'&&s.active);
+  document.getElementById('cbScheduleList').innerHTML=cbSchedules.map(s=>{
+    const dev=state.devices.find(d=>d.id===s.deviceId);
+    const dt=new Date(s.datetime);
+    return `<div class="schedule-item">
+      <div>
+        <div><b>${dev?.name||'Unknown'}</b> → ${s.action}</div>
+        <div class="small">${dt.toLocaleString()} ${s.repeat!=='none'?('('+s.repeat+')'):''}</div>
+      </div>
+      <button class="btn danger" onclick="deleteSchedule('${s.id}')" style="padding:4px 8px;font-size:12px">Xóa</button>
+    </div>`;
+  }).join('') || '<div class="small">Chưa có lịch nào</div>';
+}
+
+function openCBScheduleModal(deviceId=null){
+  const modal=document.getElementById('cbScheduleModal');
+  const deviceSel=document.getElementById('sched_cb_device');
+  const cbs=state.devices.filter(d=>d.type==='CB');
+  deviceSel.innerHTML=cbs.map(d=>`<option value="${d.id}">${d.name}</option>`).join('');
+  if(deviceId) deviceSel.value=deviceId;
+  
+  // Set default date/time
+  const now=new Date();
+  document.getElementById('sched_cb_date').value=now.toISOString().split('T')[0];
+  document.getElementById('sched_cb_time').value=now.getHours().toString().padStart(2,'0')+':00';
+  document.getElementById('sched_cb_desc').value='';
+  
+  modal.style.display='flex';
+}
+
+// ================== AIR CONDITIONING ==================
+function renderAircon(){
+  const acs=state.devices.filter(d=>d.type==='Máy lạnh');
+  const tbody=document.querySelector('#tblAircon tbody');
+  tbody.innerHTML=acs.map(d=>`<tr>
+    <td>${d.name}</td>
+    <td>${roomName(d.roomId)}</td>
+    <td>${renderStatus(d)}</td>
+    <td>${d.value}°C</td>
+    <td>${d.acSetTemp||d.setpoint||24}°C</td>
+    <td>
+      <button class="btn" onclick="openAirconControl('${d.id}')">Điều khiển</button>
+      <button class="btn ghost" onclick="openAirconScheduleModal('${d.id}')">Lịch</button>
+    </td>
+  </tr>`).join('');
+  
+  // Quick controls
+  const quickDiv=document.getElementById('airconQuickControl');
+  quickDiv.innerHTML=acs.map(d=>`
+    <div class="card" style="margin:8px 0">
+      <h4>${d.name}</h4>
+      <div class="row">
+        <button class="btn" onclick="quickAirconTemp('${d.id}',${(d.acSetTemp||24)-1})">−</button>
+        <span style="padding:8px 16px;background:rgba(34,211,238,0.1);border-radius:6px">${d.acSetTemp||24}°C</span>
+        <button class="btn" onclick="quickAirconTemp('${d.id}',${(d.acSetTemp||24)+1})">+</button>
+        <button class="btn ghost" onclick="toggleDevice('${d.id}')">${d.status==='ON'?'Tắt':'Bật'}</button>
+      </div>
+    </div>
+  `).join('') || '<div class="small">Không có máy lạnh nào</div>';
+  
+  // Schedules
+  const acSchedules=state.schedules.filter(s=>s.type==='Máy lạnh'&&s.active);
+  document.getElementById('airconScheduleList').innerHTML=acSchedules.map(s=>{
+    const dev=state.devices.find(d=>d.id===s.deviceId);
+    const dt=new Date(s.datetime);
+    return `<div class="schedule-item">
+      <div>
+        <div><b>${dev?.name||'Unknown'}</b> → ${s.action} ${s.temp?s.temp+'°C':''}</div>
+        <div class="small">${dt.toLocaleString()} ${s.repeat!=='none'?('('+s.repeat+')'):''}</div>
+      </div>
+      <button class="btn danger" onclick="deleteSchedule('${s.id}')" style="padding:4px 8px;font-size:12px">Xóa</button>
+    </div>`;
+  }).join('') || '<div class="small">Chưa có lịch nào</div>';
+}
+
+function openAirconControl(deviceId){
+  const dev=state.devices.find(d=>d.id===deviceId);
+  if(!dev) return;
+  
+  const modal=document.getElementById('airconControlModal');
+  document.getElementById('ctrl_ac_id').value=deviceId;
+  document.getElementById('ctrl_ac_name').innerText=dev.name;
+  document.getElementById('ctrl_ac_room').innerText=roomName(dev.roomId);
+  document.getElementById('ctrl_ac_status').innerText=dev.status;
+  document.getElementById('ctrl_ac_current_temp').innerText=dev.value+'°C';
+  document.getElementById('ctrl_ac_set_temp').value=dev.acSetTemp||dev.setpoint||24;
+  document.getElementById('ctrl_ac_mode').value=dev.acMode||'cool';
+  document.getElementById('ctrl_ac_fan').value=dev.acFan||'auto';
+  
+  modal.style.display='flex';
+}
+
+function quickAirconTemp(deviceId,newTemp){
+  if(newTemp<16||newTemp>30) return;
+  const dev=state.devices.find(d=>d.id===deviceId);
+  if(!dev) return;
+  dev.acSetTemp=newTemp;
+  dev.setpoint=newTemp;
+  logEvent(`Đặt nhiệt độ ${dev.name}: ${newTemp}°C`);
+  save();
+  renderAircon();
+}
+
+function openAirconScheduleModal(deviceId=null){
+  const modal=document.getElementById('airconScheduleModal');
+  const deviceSel=document.getElementById('sched_ac_device');
+  const acs=state.devices.filter(d=>d.type==='Máy lạnh');
+  deviceSel.innerHTML=acs.map(d=>`<option value="${d.id}">${d.name}</option>`).join('');
+  if(deviceId) deviceSel.value=deviceId;
+  
+  const now=new Date();
+  document.getElementById('sched_ac_date').value=now.toISOString().split('T')[0];
+  document.getElementById('sched_ac_time').value=now.getHours().toString().padStart(2,'0')+':00';
+  document.getElementById('sched_ac_temp').value='24';
+  document.getElementById('sched_ac_action').value='ON';
+  document.getElementById('sched_ac_repeat').value='none';
+  
+  modal.style.display='flex';
+}
+
+// ================== SMART LOCK ==================
+function renderSmartLock(){
+  const locks=state.devices.filter(d=>d.type==='Ổ khóa thông minh');
+  const tbody=document.querySelector('#tblSmartLock tbody');
+  tbody.innerHTML=locks.map(d=>{
+    const activeKey=state.lockKeys.find(k=>k.deviceId===d.id&&!k.used&&Date.now()<k.expiryAt);
+    return `<tr>
+      <td>${d.name}</td>
+      <td>${roomName(d.roomId)}</td>
+      <td>${d.status==='LOCKED'?'<span class="badge b-warn">Đã khóa</span>':'<span class="badge b-ok">Mở</span>'}</td>
+      <td>${activeKey?'<span class="badge b-ok">Có key</span>':'<span class="badge b-crit">Không</span>'}</td>
+      <td>${activeKey?new Date(activeKey.expiryAt).toLocaleString():'—'}</td>
+      <td>
+        <button class="btn" onclick="toggleLock('${d.id}')">Khóa/Mở</button>
+        <button class="btn ghost" onclick="generateTempKey('${d.id}')">Tạo key</button>
+      </td>
+    </tr>`;
+  }).join('');
+  
+  // Key generation form
+  const lockSelect=document.getElementById('lockSelect');
+  lockSelect.innerHTML=locks.map(d=>`<option value="${d.id}">${d.name}</option>`).join('');
+  
+  // Active keys list
+  const activeKeys=state.lockKeys.filter(k=>!k.used&&Date.now()<k.expiryAt);
+  document.getElementById('activeKeysList').innerHTML=activeKeys.map(key=>{
+    const dev=state.devices.find(d=>d.id===key.deviceId);
+    const remaining=Math.round((key.expiryAt-Date.now())/(1000*60));
+    return `<div class="key-item">
+      <div><b>${key.key}</b> - ${dev?.name||'Unknown'}</div>
+      <div class="small">${key.description}</div>
+      <div class="small">Còn ${remaining} phút</div>
+    </div>`;
+  }).join('') || '<div class="small">Không có key nào đang hoạt động</div>';
+  
+  // Access log
+  const accessLog=state.lockAccess.slice(-20).reverse();
+  document.getElementById('lockAccessLog').innerHTML=accessLog.map(log=>{
+    const dev=state.devices.find(d=>d.id===log.deviceId);
+    const key=state.lockKeys.find(k=>k.id===log.keyId);
+    return `<div style="padding:4px;border-bottom:1px dashed rgba(255,255,255,0.08)">
+      <div class="small">${new Date(log.timestamp).toLocaleString()}</div>
+      <div>${dev?.name||'Unknown'} - ${log.method} ${log.success?'<span style="color:var(--ok)">✓</span>':'<span style="color:var(--danger)">✗</span>'}</div>
+      ${key?'<div class="small">Key: '+key.description+'</div>':''}
+    </div>`;
+  }).join('') || '<div class="small">Chưa có lịch sử truy cập</div>';
+}
+
+function toggleLock(deviceId){
+  if(!can('toggle')) return alert('Không có quyền điều khiển');
+  const dev=state.devices.find(d=>d.id===deviceId);
+  if(!dev) return;
+  
+  dev.status = dev.status==='LOCKED' ? 'UNLOCKED' : 'LOCKED';
+  
+  state.lockAccess.push({
+    deviceId,
+    timestamp:Date.now(),
+    keyId:null,
+    success:true,
+    method:'Manual'
+  });
+  
+  logEvent(`${dev.status==='LOCKED'?'Khóa':'Mở khóa'} ${dev.name}`);
+  save();
+  renderSmartLock();
+}
+
+function generateTempKey(deviceId=null){
+  const lockId = deviceId || document.getElementById('lockSelect').value;
+  const duration = parseInt(document.getElementById('keyDuration').value) || 60;
+  const desc = document.getElementById('keyDescription').value || 'Key tạm thời';
+  
+  if(!lockId) return alert('Chọn ổ khóa');
+  
+  const dev=state.devices.find(d=>d.id===lockId);
+  if(!dev) return;
+  
+  const key = {
+    id: uid('key'),
+    deviceId: lockId,
+    key: Math.random().toString(36).substr(2,8).toUpperCase(),
+    createdAt: Date.now(),
+    expiryAt: Date.now() + duration*60*1000,
+    description: desc,
+    used: false
+  };
+  
+  state.lockKeys.push(key);
+  save();
+  renderSmartLock();
+  
+  alert(`Key tạm thời: ${key.key}\nCó hiệu lực đến: ${new Date(key.expiryAt).toLocaleString()}`);
+  logEvent(`Tạo key tạm thời cho ${dev.name} (${duration}p)`);
+  
+  // Clear form
+  document.getElementById('keyDuration').value='60';
+  document.getElementById('keyDescription').value='';
+}
+
+// ================== SCHEDULE MANAGEMENT ==================
+function deleteSchedule(scheduleId){
+  if(!confirm('Xóa lịch này?')) return;
+  const index = state.schedules.findIndex(s=>s.id===scheduleId);
+  if(index>=0){
+    state.schedules.splice(index,1);
+    save();
+    renderDashboardSubtab('smartcb');
+    renderDashboardSubtab('aircon');
+    logEvent('Xóa lịch điều khiển');
+  }
+}
+
+// ================== MODAL EVENT HANDLERS ==================
+// CB Schedule Modal
+document.getElementById('btnAddCBSchedule').addEventListener('click',()=>openCBScheduleModal());
+document.getElementById('cbScheduleCancel').addEventListener('click',()=>document.getElementById('cbScheduleModal').style.display='none');
+document.getElementById('cbScheduleSave').addEventListener('click',()=>{
+  const deviceId=document.getElementById('sched_cb_device').value;
+  const action=document.getElementById('sched_cb_action').value;
+  const date=document.getElementById('sched_cb_date').value;
+  const time=document.getElementById('sched_cb_time').value;
+  const desc=document.getElementById('sched_cb_desc').value;
+  
+  if(!deviceId||!date||!time) return alert('Điền đầy đủ thông tin');
+  
+  const datetime = new Date(date+' '+time).getTime();
+  const schedule = {
+    id: uid('sched'),
+    deviceId,
+    type: 'CB',
+    action,
+    datetime,
+    repeat: 'none',
+    desc,
+    active: true
+  };
+  
+  state.schedules.push(schedule);
+  save();
+  document.getElementById('cbScheduleModal').style.display='none';
+  renderSmartCB();
+  logEvent('Thêm lịch điều khiển CB');
+});
+
+// Aircon Schedule Modal
+document.getElementById('btnAddAirconSchedule').addEventListener('click',()=>openAirconScheduleModal());
+document.getElementById('airconScheduleCancel').addEventListener('click',()=>document.getElementById('airconScheduleModal').style.display='none');
+document.getElementById('airconScheduleSave').addEventListener('click',()=>{
+  const deviceId=document.getElementById('sched_ac_device').value;
+  const action=document.getElementById('sched_ac_action').value;
+  const temp=parseInt(document.getElementById('sched_ac_temp').value);
+  const date=document.getElementById('sched_ac_date').value;
+  const time=document.getElementById('sched_ac_time').value;
+  const repeat=document.getElementById('sched_ac_repeat').value;
+  
+  if(!deviceId||!date||!time) return alert('Điền đầy đủ thông tin');
+  
+  const datetime = new Date(date+' '+time).getTime();
+  const schedule = {
+    id: uid('sched'),
+    deviceId,
+    type: 'Máy lạnh',
+    action,
+    datetime,
+    repeat,
+    temp: action==='TEMP'?temp:null,
+    active: true
+  };
+  
+  state.schedules.push(schedule);
+  save();
+  document.getElementById('airconScheduleModal').style.display='none';
+  renderAircon();
+  logEvent('Thêm lịch điều khiển máy lạnh');
+});
+
+// Aircon Control Modal
+document.getElementById('airconControlCancel').addEventListener('click',()=>document.getElementById('airconControlModal').style.display='none');
+document.getElementById('airconControlSave').addEventListener('click',()=>{
+  const deviceId=document.getElementById('ctrl_ac_id').value;
+  const dev=state.devices.find(d=>d.id===deviceId);
+  if(!dev) return;
+  
+  dev.acSetTemp = parseInt(document.getElementById('ctrl_ac_set_temp').value);
+  dev.acMode = document.getElementById('ctrl_ac_mode').value;
+  dev.acFan = document.getElementById('ctrl_ac_fan').value;
+  dev.setpoint = dev.acSetTemp;
+  
+  save();
+  document.getElementById('airconControlModal').style.display='none';
+  renderAircon();
+  logEvent(`Cập nhật cài đặt ${dev.name}`);
+});
+
+document.getElementById('ctrl_ac_power').addEventListener('click',()=>{
+  const deviceId=document.getElementById('ctrl_ac_id').value;
+  toggleDevice(deviceId);
+  document.getElementById('airconControlModal').style.display='none';
+  renderAircon();
+});
+
+document.getElementById('ctrl_ac_reset').addEventListener('click',()=>{
+  const deviceId=document.getElementById('ctrl_ac_id').value;
+  const dev=state.devices.find(d=>d.id===deviceId);
+  if(!dev) return;
+  
+  dev.acSetTemp = 24;
+  dev.acMode = 'cool';
+  dev.acFan = 'auto';
+  dev.setpoint = 24;
+  dev.value = 24;
+  
+  save();
+  openAirconControl(deviceId); // Refresh modal
+  renderAircon();
+  logEvent(`Reset ${dev.name} về cài đặt mặc định`);
+});
+
+// Generate Key Button
+document.getElementById('btnGenerateKey').addEventListener('click',()=>generateTempKey());
+
+// ================== CONTROL PAGES ==================
+function renderControlOverview(){
+  // Quick status overview
+  const cbs=state.devices.filter(d=>d.type==='CB');
+  const acs=state.devices.filter(d=>d.type==='Máy lạnh');
+  const locks=state.devices.filter(d=>d.type==='Ổ khóa thông minh');
+  
+  document.getElementById('controlOverviewList').innerHTML=`
+    <div class="small">Smart CB: ${cbs.filter(d=>d.status==='ON').length}/${cbs.length} đang ON</div>
+    <div class="small">Máy lạnh: ${acs.filter(d=>d.status==='ON').length}/${acs.length} đang ON</div>
+    <div class="small">Ổ khóa: ${locks.filter(d=>d.status==='LOCKED').length}/${locks.length} đã khóa</div>
+  `;
+  
+  // Recent commands
+  const recentCommands=state.commands.slice(-10).reverse();
+  document.getElementById('recentCommandsList').innerHTML=recentCommands.map(cmd=>`
+    <div style="padding:4px;border-bottom:1px dashed rgba(255,255,255,0.08)">
+      <div class="small">${new Date(cmd.timestamp).toLocaleString()}</div>
+      <div>${cmd.deviceName} - ${cmd.action} ${cmd.value||''}</div>
+      <div class="small">Bởi: ${cmd.user}</div>
+    </div>
+  `).join('') || '<div class="small">Chưa có lệnh nào</div>';
+}
+
+function renderCBControl(){
+  const cbs=state.devices.filter(d=>d.type==='CB');
+  
+  // CB Control List
+  document.getElementById('cbControlList').innerHTML=cbs.map(d=>`
+    <div class="card" style="margin:8px 0">
+      <div class="row" style="justify-content:space-between">
+        <div>
+          <h4>${d.name}</h4>
+          <div class="small">${roomName(d.roomId)} • ${d.value} A • ${renderStatus(d)}</div>
+        </div>
+        <div class="row">
+          <button class="btn ${d.status==='ON'?'danger':'ghost'}" onclick="controlCB('${d.id}','toggle')">
+            ${d.status==='ON'?'TẮT':'BẬT'}
+          </button>
+          <button class="btn ghost" onclick="controlCB('${d.id}','reset')">Reset</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+  
+  // Bulk control room filter
+  const roomSel=document.getElementById('bulkCBRoom');
+  roomSel.innerHTML='<option value="all">Tất cả phòng</option>'+state.rooms.map(r=>`<option value="${r.id}">${r.name}</option>`).join('');
+  
+  // CB Command History
+  const cbCommands=state.commands.filter(c=>c.type==='CB').slice(-20).reverse();
+  const tbody=document.querySelector('#tblCBCommands tbody');
+  tbody.innerHTML=cbCommands.map(cmd=>`
+    <tr>
+      <td>${new Date(cmd.timestamp).toLocaleString()}</td>
+      <td>${cmd.deviceName}</td>
+      <td>${cmd.action}</td>
+      <td>${cmd.user}</td>
+      <td>${cmd.result?'✓ Thành công':'✗ Thất bại'}</td>
+    </tr>
+  `).join('');
+}
+
+function renderAirconControl(){
+  const acs=state.devices.filter(d=>d.type==='Máy lạnh');
+  
+  // Aircon Control List
+  document.getElementById('airconControlList').innerHTML=acs.map(d=>`
+    <div class="card" style="margin:8px 0">
+      <div>
+        <h4>${d.name}</h4>
+        <div class="small">${roomName(d.roomId)} • ${d.value}°C • ${renderStatus(d)}</div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn" onclick="controlAircon('${d.id}','temp',${Math.max(16,(d.acSetTemp||24)-1)})">−</button>
+          <span style="padding:6px 12px;background:rgba(34,211,238,0.1);border-radius:4px">${d.acSetTemp||24}°C</span>
+          <button class="btn" onclick="controlAircon('${d.id}','temp',${Math.min(30,(d.acSetTemp||24)+1)})">+</button>
+          <button class="btn ${d.status==='ON'?'danger':'ghost'}" onclick="controlAircon('${d.id}','power')">
+            ${d.status==='ON'?'TẮT':'BẬT'}
+          </button>
+          <button class="btn ghost" onclick="openAirconControl('${d.id}')">Chi tiết</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+  
+  // Aircon Command History
+  const acCommands=state.commands.filter(c=>c.type==='Máy lạnh').slice(-20).reverse();
+  const tbody=document.querySelector('#tblAirconCommands tbody');
+  tbody.innerHTML=acCommands.map(cmd=>`
+    <tr>
+      <td>${new Date(cmd.timestamp).toLocaleString()}</td>
+      <td>${cmd.deviceName}</td>
+      <td>${cmd.action}</td>
+      <td>${cmd.value||'—'}</td>
+      <td>${cmd.user}</td>
+    </tr>
+  `).join('');
+}
+
+function renderLockControl(){
+  const locks=state.devices.filter(d=>d.type==='Ổ khóa thông minh');
+  
+  // Lock Control List
+  document.getElementById('lockControlList').innerHTML=locks.map(d=>{
+    const activeKey=state.lockKeys.find(k=>k.deviceId===d.id&&!k.used&&Date.now()<k.expiryAt);
+    return `
+      <div class="card" style="margin:8px 0">
+        <div class="row" style="justify-content:space-between">
+          <div>
+            <h4>${d.name}</h4>
+            <div class="small">${roomName(d.roomId)} • ${d.status==='LOCKED'?'Đã khóa':'Mở'}</div>
+            <div class="small">${activeKey?'Có key: '+activeKey.key:'Không có key'}</div>
+          </div>
+          <div class="row">
+            <button class="btn ${d.status==='LOCKED'?'ghost':'danger'}" onclick="controlLock('${d.id}','toggle')">
+              ${d.status==='LOCKED'?'MỞ KHÓA':'KHÓA'}
+            </button>
+            <button class="btn ghost" onclick="generateTempKey('${d.id}')">Tạo key</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+  
+  // All active keys
+  const allActiveKeys=state.lockKeys.filter(k=>!k.used&&Date.now()<k.expiryAt);
+  document.getElementById('allActiveKeys').innerHTML=allActiveKeys.map(key=>{
+    const dev=state.devices.find(d=>d.id===key.deviceId);
+    const remaining=Math.round((key.expiryAt-Date.now())/(1000*60));
+    return `
+      <div class="key-item">
+        <div class="row" style="justify-content:space-between">
+          <div>
+            <div><b>${key.key}</b> - ${dev?.name||'Unknown'}</div>
+            <div class="small">${key.description} (${remaining}p)</div>
+          </div>
+          <button class="btn danger" onclick="revokeKey('${key.id}')" style="padding:2px 6px;font-size:11px">Hủy</button>
+        </div>
+      </div>
+    `;
+  }).join('') || '<div class="small">Không có key nào</div>';
+  
+  // Lock Command History
+  const lockCommands=state.commands.filter(c=>c.type==='Ổ khóa thông minh').slice(-20).reverse();
+  const tbody=document.querySelector('#tblLockCommands tbody');
+  tbody.innerHTML=lockCommands.map(cmd=>`
+    <tr>
+      <td>${new Date(cmd.timestamp).toLocaleString()}</td>
+      <td>${cmd.deviceName}</td>
+      <td>${cmd.action}</td>
+      <td>${cmd.value||'—'}</td>
+      <td>${cmd.user}</td>
+    </tr>
+  `).join('');
+}
+
+// ================== MANAGEMENT RENDER ==================
+function renderManagement() {
+  try {
+    // Device counts
+    const totalDevices = state.devices.length;
+    const cbCount = state.devices.filter(d => d.type === 'CB').length;
+    const acCount = state.devices.filter(d => d.type === 'Máy lạnh').length;
+    const lockCount = state.devices.filter(d => d.type === 'Ổ khóa thông minh').length;
+    
+    document.getElementById('mgmtDeviceCount').innerText = totalDevices;
+    document.getElementById('mgmtCBCount').innerText = cbCount;
+    document.getElementById('mgmtACCount').innerText = acCount;
+    document.getElementById('mgmtLockCount').innerText = lockCount;
+    
+    // Room counts
+    const totalRooms = state.rooms.length;
+    const roomsWithDevices = state.rooms.filter(r => 
+      state.devices.some(d => d.roomId === r.id)
+    ).length;
+    
+    document.getElementById('mgmtRoomCount').innerText = totalRooms;
+    document.getElementById('mgmtActiveRoomCount').innerText = roomsWithDevices;
+    
+    // CB operations
+    const cbOnCount = state.devices.filter(d => d.type === 'CB' && d.status === 'ON').length;
+    const totalOperations = state.devices.filter(d => d.type === 'CB')
+      .reduce((sum, d) => sum + (d.cbCount || 0), 0);
+    
+    document.getElementById('mgmtCBOnCount').innerText = cbOnCount;
+    document.getElementById('mgmtCBOperationCount').innerText = totalOperations;
+    
+    // System health
+    const healthStatus = document.getElementById('systemHealthStatus');
+    const onlineDevices = state.devices.filter(d => d.online).length;
+    const healthPercentage = totalDevices > 0 ? Math.round((onlineDevices / totalDevices) * 100) : 100;
+    
+    let healthColor = 'var(--ok)';
+    let healthText = 'Tốt';
+    
+    if (healthPercentage < 70) {
+      healthColor = 'var(--danger)';
+      healthText = 'Cần chú ý';
+    } else if (healthPercentage < 90) {
+      healthColor = 'var(--warn)';
+      healthText = 'Cảnh báo';
+    }
+    
+    healthStatus.innerHTML = `
+      <div style="color: ${healthColor}; font-weight: bold;">${healthText} (${healthPercentage}%)</div>
+      <div class="small">Online: ${onlineDevices}/${totalDevices} thiết bị</div>
+      <div class="small">Cảnh báo: ${state.devices.filter(d => d.alarm).length} thiết bị</div>
+    `;
+    
+  } catch(error) {
+    handleError(error, 'management render');
+  }
+}
+
+function renderReports() {
+  try {
+    // Device with location count
+    const devicesWithLocation = state.devices.filter(d => 
+      typeof d.lat === 'number' && typeof d.lng === 'number'
+    ).length;
+    
+    document.getElementById('reportDeviceWithLocation').innerText = devicesWithLocation;
+    
+  } catch(error) {
+    handleError(error, 'reports render');
+  }
+}
+
+// ================== CONTROL ACTIONS ==================
+function logCommand(deviceId,action,value,result=true){
+  const device=state.devices.find(d=>d.id===deviceId);
+  if(!device) return;
+  
+  state.commands.push({
+    timestamp:Date.now(),
+    deviceId,
+    deviceName:device.name,
+    action,
+    value,
+    user:state.currentUser?.username||'Guest',
+    result,
+    type:device.type
+  });
+  
+  if(state.commands.length>500) state.commands.shift(); // Keep only last 500 commands
+  save();
+}
+
+function controlCB(deviceId,action){
+  if(!can('toggle')) return alert('Không có quyền điều khiển');
+  const device=state.devices.find(d=>d.id===deviceId);
+  if(!device) return;
+  
+  if(action==='toggle'){
+    device.status=device.status==='ON'?'OFF':'ON';
+    device.cbCount=(device.cbCount||0)+1;
+    logCommand(deviceId,'Toggle',device.status);
+    logEvent(`Toggle CB ${device.name} -> ${device.status}`);
+  } else if(action==='reset'){
+    if(!can('reset')) return alert('Không có quyền reset');
+    device.value=0;
+    device.status='OFF';
+    logCommand(deviceId,'Reset','0');
+    logEvent(`Reset CB ${device.name}`);
+  }
+  
+  save();
+  renderCBControl();
+  renderControlOverview();
+}
+
+function controlAircon(deviceId,action,value){
+  if(!can('toggle')) return alert('Không có quyền điều khiển');
+  const device=state.devices.find(d=>d.id===deviceId);
+  if(!device) return;
+  
+  if(action==='temp'){
+    device.acSetTemp=value;
+    device.setpoint=value;
+    logCommand(deviceId,'Set Temperature',value+'°C');
+    logEvent(`Đặt nhiệt độ ${device.name}: ${value}°C`);
+  } else if(action==='power'){
+    device.status=device.status==='ON'?'OFF':'ON';
+    logCommand(deviceId,'Power Toggle',device.status);
+    logEvent(`Toggle máy lạnh ${device.name} -> ${device.status}`);
+  }
+  
+  save();
+  renderAirconControl();
+  renderControlOverview();
+}
+
+function controlLock(deviceId,action){
+  if(!can('toggle')) return alert('Không có quyền điều khiển');
+  const device=state.devices.find(d=>d.id===deviceId);
+  if(!device) return;
+  
+  if(action==='toggle'){
+    device.status=device.status==='LOCKED'?'UNLOCKED':'LOCKED';
+    logCommand(deviceId,'Lock Toggle',device.status);
+    
+    state.lockAccess.push({
+      deviceId,
+      timestamp:Date.now(),
+      keyId:null,
+      success:true,
+      method:'Manual Control'
+    });
+    
+    logEvent(`${device.status==='LOCKED'?'Khóa':'Mở khóa'} ${device.name}`);
+  }
+  
+  save();
+  renderLockControl();
+  renderControlOverview();
+}
+
+function applyTempPreset(temp){
+  if(!can('toggle')) return alert('Không có quyền điều khiển');
+  const acs=state.devices.filter(d=>d.type==='Máy lạnh');
+  
+  acs.forEach(device=>{
+    device.acSetTemp=temp;
+    device.setpoint=temp;
+    logCommand(device.id,'Preset Temperature',temp+'°C');
+  });
+  
+  save();
+  renderAirconControl();
+  logEvent(`Áp dụng preset nhiệt độ ${temp}°C cho tất cả máy lạnh`);
+}
+
+function revokeKey(keyId){
+  if(!can('toggle')) return alert('Không có quyền');
+  const key=state.lockKeys.find(k=>k.id===keyId);
+  if(!key) return;
+  
+  key.used=true;
+  key.expiryAt=Date.now();
+  
+  const device=state.devices.find(d=>d.id===key.deviceId);
+  logCommand(key.deviceId,'Revoke Key',key.key);
+  logEvent(`Hủy key ${key.key} cho ${device?.name||'Unknown'}`);
+  
+  save();
+  renderLockControl();
+}
+
+// Bulk CB controls
+document.getElementById('bulkCBOn').addEventListener('click',()=>{
+  if(!can('toggle')) return alert('Không có quyền điều khiển');
+  const roomId=document.getElementById('bulkCBRoom').value;
+  const cbs=state.devices.filter(d=>d.type==='CB'&&(roomId==='all'||d.roomId===roomId));
+  
+  cbs.forEach(device=>{
+    device.status='ON';
+    device.cbCount=(device.cbCount||0)+1;
+    logCommand(device.id,'Bulk ON','ON');
+  });
+  
+  save();
+  renderCBControl();
+  logEvent(`Bật hàng loạt ${cbs.length} CB`);
+});
+
+document.getElementById('bulkCBOff').addEventListener('click',()=>{
+  if(!can('toggle')) return alert('Không có quyền điều khiển');
+  const roomId=document.getElementById('bulkCBRoom').value;
+  const cbs=state.devices.filter(d=>d.type==='CB'&&(roomId==='all'||d.roomId===roomId));
+  
+  cbs.forEach(device=>{
+    device.status='OFF';
+    device.cbCount=(device.cbCount||0)+1;
+    logCommand(device.id,'Bulk OFF','OFF');
+  });
+  
+  save();
+  renderCBControl();
+  logEvent(`Tắt hàng loạt ${cbs.length} CB`);
+});
+
+// Global aircon controls
+document.getElementById('applyGlobalTemp').addEventListener('click',()=>{
+  if(!can('toggle')) return alert('Không có quyền điều khiển');
+  const temp=parseInt(document.getElementById('globalTemp').value);
+  if(temp<16||temp>30) return alert('Nhiệt độ không hợp lệ');
+  
+  const acs=state.devices.filter(d=>d.type==='Máy lạnh');
+  acs.forEach(device=>{
+    device.acSetTemp=temp;
+    device.setpoint=temp;
+    logCommand(device.id,'Global Temperature',temp+'°C');
+  });
+  
+  save();
+  renderAirconControl();
+  logEvent(`Đặt nhiệt độ ${temp}°C cho tất cả máy lạnh`);
+});
+
+document.getElementById('applyGlobalMode').addEventListener('click',()=>{
+  if(!can('toggle')) return alert('Không có quyền điều khiển');
+  const mode=document.getElementById('globalMode').value;
+  
+  const acs=state.devices.filter(d=>d.type==='Máy lạnh');
+  acs.forEach(device=>{
+    device.acMode=mode;
+    logCommand(device.id,'Global Mode',mode);
+  });
+  
+  save();
+  renderAirconControl();
+  logEvent(`Đặt chế độ ${mode} cho tất cả máy lạnh`);
+});
+
+// Emergency lock controls
+document.getElementById('emergencyLockAll').addEventListener('click',()=>{
+  if(!can('reset')) return alert('Không có quyền khẩn cấp');
+  if(!confirm('Khóa tất cả ổ khóa ngay lập tức?')) return;
+  
+  const locks=state.devices.filter(d=>d.type==='Ổ khóa thông minh');
+  locks.forEach(device=>{
+    device.status='LOCKED';
+    logCommand(device.id,'Emergency Lock','LOCKED');
+  });
+  
+  save();
+  renderLockControl();
+  logEvent(`KHẨN CẤP: Khóa tất cả ${locks.length} ổ khóa`);
+});
+
+document.getElementById('emergencyUnlockAll').addEventListener('click',()=>{
+  if(!can('reset')) return alert('Không có quyền khẩn cấp');
+  if(!confirm('Mở khóa khẩn cấp tất cả ổ khóa?')) return;
+  
+  const locks=state.devices.filter(d=>d.type==='Ổ khóa thông minh');
+  locks.forEach(device=>{
+    device.status='UNLOCKED';
+    logCommand(device.id,'Emergency Unlock','UNLOCKED');
+  });
+  
+  save();
+  renderLockControl();
+  logEvent(`KHẨN CẤP: Mở khóa tất cả ${locks.length} ổ khóa`);
+});
+
+document.getElementById('createMasterKey').addEventListener('click',()=>{
+  if(!can('reset')) return alert('Không có quyền tạo Master Key');
+  const duration=parseInt(document.getElementById('masterKeyDuration').value)||24;
+  
+  const masterKey={
+    id:uid('master'),
+    deviceId:'ALL',
+    key:'MASTER-'+Math.random().toString(36).substr(2,6).toUpperCase(),
+    createdAt:Date.now(),
+    expiryAt:Date.now()+duration*60*60*1000,
+    description:'Master Key - Mở tất cả khóa',
+    used:false
+  };
+  
+  state.lockKeys.push(masterKey);
+  save();
+  renderLockControl();
+  
+  alert(`Master Key: ${masterKey.key}\nCó hiệu lực ${duration} giờ\nCó thể mở tất cả khóa!`);
+  logEvent(`Tạo Master Key: ${masterKey.key} (${duration}h)`);
+});
+
+// ================== RBAC ==================
+function can(action){ const role=state.currentUser?.role||'Viewer'; const matrix={
+  toggle:['Operator','Engineer','Admin'],
+  reset:['Engineer','Admin'],
+  editDevice:['Engineer','Admin'],
+  editRoom:['Engineer','Admin'],
+  manageUser:['Admin']
+}; if(!matrix[action]) return true; return matrix[action].includes(role); }
+
+// ================== VALIDATION & SECURITY ==================
+function validateInput(value, type, options = {}) {
+  try {
+    switch(type) {
+      case 'device_name':
+        if(!value || value.trim().length < 2) return 'Tên thiết bị phải có ít nhất 2 ký tự';
+        if(value.trim().length > 50) return 'Tên thiết bị không được quá 50 ký tự';
+        return null;
+      
+      case 'temperature':
+        const temp = parseFloat(value);
+        if(isNaN(temp)) return 'Nhiệt độ phải là số';
+        if(temp < -50 || temp > 100) return 'Nhiệt độ phải trong khoảng -50°C đến 100°C';
+        return null;
+      
+      case 'key_duration':
+        const duration = parseInt(value);
+        if(isNaN(duration) || duration < 1) return 'Thời hạn key phải là số dương';
+        if(duration > 365) return 'Thời hạn key không được quá 365 ngày';
+        return null;
+      
+      case 'schedule_time':
+        const timeRegex = /^([01]?[0-9]|2[0-3]):[0-5][0-9]$/;
+        if(!timeRegex.test(value)) return 'Thời gian phải có định dạng HH:MM';
+        return null;
+      
+      case 'json':
+        try {
+          JSON.parse(value);
+          return null;
+        } catch(e) {
+          return 'Dữ liệu JSON không hợp lệ';
+        }
+      
+      default:
+        return null;
+    }
+  } catch(error) {
+    return 'Lỗi xác thực dữ liệu';
+  }
+}
+
+function sanitizeInput(value) {
+  if(typeof value !== 'string') return value;
+  
+  return value
+    .replace(/[<>]/g, '') // Remove potential HTML tags
+    .replace(/['"]/g, '') // Remove quotes
+    .trim();
+}
+
+function checkPermission(action) {
+  if(!state.currentUser) return false;
+  
+  const permissions = {
+    'Viewer': ['read'],
+    'Operator': ['read', 'control'],
+    'Engineer': ['read', 'control', 'configure'],
+    'Admin': ['read', 'control', 'configure', 'manage']
+  };
+  
+  const userPermissions = permissions[state.currentUser.role] || [];
+  return userPermissions.includes(action);
+}
+
+function secureExecuteAction(action, callback) {
+  try {
+    if(!checkPermission(action)) {
+      showNotification('Không có quyền thực hiện hành động này', 'error');
+      return false;
+    }
+    
+    return callback();
+  } catch(error) {
+    handleError(error, `secure action: ${action}`);
+    return false;
+  }
+}
+
+function generateSecureKey() {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  let result = '';
+  
+  // Use crypto.getRandomValues if available for better security
+  if(window.crypto && window.crypto.getRandomValues) {
+    const array = new Uint8Array(16);
+    window.crypto.getRandomValues(array);
+    for(let i = 0; i < array.length; i++) {
+      result += chars[array[i] % chars.length];
+    }
+  } else {
+    // Fallback to Math.random
+    for(let i = 0; i < 16; i++) {
+      result += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+  }
+  
+  return result;
+}
+
+// ================== DATA INTEGRITY ==================
+function validateStateIntegrity() {
+  try {
+    // Check required arrays exist
+    if(!Array.isArray(state.rooms)) state.rooms = [];
+    if(!Array.isArray(state.devices)) state.devices = [];
+    if(!Array.isArray(state.schedules)) state.schedules = [];
+    if(!Array.isArray(state.lockKeys)) state.lockKeys = [];
+    if(!Array.isArray(state.commands)) state.commands = [];
+    
+    // Remove orphaned devices (devices with non-existent room IDs)
+    const validRoomIds = new Set(state.rooms.map(r => r.id));
+    state.devices = state.devices.filter(device => {
+      if(!validRoomIds.has(device.room)) {
+        logEvent(`Removed orphaned device: ${device.name} (room ${device.room} not found)`);
+        return false;
+      }
+      return true;
+    });
+    
+    // Remove expired schedules and keys
+    const now = new Date();
+    
+    // Clean expired schedules
+    const originalScheduleCount = state.schedules.length;
+    state.schedules = state.schedules.filter(schedule => {
+      if(schedule.endDate && new Date(schedule.endDate) < now) {
+        logEvent(`Removed expired schedule: ${schedule.name}`);
+        return false;
+      }
+      return true;
+    });
+    
+    // Clean expired keys
+    const originalKeyCount = state.lockKeys.length;
+    state.lockKeys = state.lockKeys.filter(key => {
+      if(new Date(key.expiresAt) < now) {
+        logEvent(`Removed expired key: ${key.keyValue}`);
+        return false;
+      }
+      return true;
+    });
+    
+    // Limit command history to last 1000 entries
+    if(state.commands.length > 1000) {
+      const removed = state.commands.length - 1000;
+      state.commands = state.commands.slice(-1000);
+      logEvent(`Cleaned ${removed} old command entries`);
+    }
+    
+    const cleanupSummary = {
+      schedules: originalScheduleCount - state.schedules.length,
+      keys: originalKeyCount - state.lockKeys.length
+    };
+    
+    if(cleanupSummary.schedules > 0 || cleanupSummary.keys > 0) {
+      showNotification(`Đã dọn dẹp ${cleanupSummary.schedules} lịch trình và ${cleanupSummary.keys} key hết hạn`, 'info');
+    }
+    
+    return true;
+  } catch(error) {
+    handleError(error, 'state integrity validation');
+    return false;
+  }
+}
+function step(){ 
+  state.devices.forEach(d=>{
+    // Network simulation
+    if(Math.random()<0.01){ 
+      d.online=!d.online; 
+      d.status=d.online? (d.status==='OFF'?'OFF':'ON') : 'OFF'; 
+      logEvent(`${d.name} ${d.online?'Online lại':'Mất kết nối'}`); 
+    }
+    
+    // Value simulation based on device type
+    let jitter;
+    if(d.type==='Máy lạnh'){
+      // Temperature simulation
+      const targetTemp = d.acSetTemp || d.setpoint || 24;
+      const diff = targetTemp - d.value;
+      jitter = Math.sign(diff) * Math.min(Math.abs(diff), 0.5) + (Math.random()-0.5)*0.2;
+    } else if(d.type==='CB'){
+      // Current simulation
+      jitter = d.status==='ON' ? (Math.random()-0.5)*10 : -d.value*0.1;
+    } else if(d.type==='Ổ khóa thông minh'){
+      // Lock status (no jitter needed)
+      jitter = 0;
+    } else {
+      jitter = (Math.random()-0.5)*5;
+    }
+    
+    d.value = Math.max(0,Math.round((d.value+jitter)*100)/100);
+    
+    // Alarm checking
+    const thr=state.thresholds[d.id]; 
+    d.alarm = (typeof thr!=='undefined' && d.value>thr);
+    
+    // History tracking
+    state.history.push({t:Date.now(),id:d.id,value:d.value}); 
+    if(state.history.length>3000) state.history.shift();
+  });
+  
+  // Execute scheduled tasks
+  executeSchedules();
+  
+  // Clean expired keys
+  cleanExpiredKeys();
+  
+  save(); 
+  renderAllPartial(); 
+}
+
+// ================== SCHEDULE EXECUTION ==================
+function executeSchedules(){
+  const now = Date.now();
+  const activeSchedules = state.schedules.filter(s => s.active && s.datetime <= now && s.datetime > now - 60000); // Within last minute
+  
+  activeSchedules.forEach(schedule => {
+    const device = state.devices.find(d => d.id === schedule.deviceId);
+    if(!device) return;
+    
+    try {
+      if(schedule.action === 'ON' || schedule.action === 'OFF'){
+        device.status = schedule.action;
+        if(device.type === 'CB') device.cbCount = (device.cbCount || 0) + 1;
+        logCommand(schedule.deviceId, 'Scheduled ' + schedule.action, schedule.action, true);
+        logEvent(`Thực hiện lịch: ${device.name} -> ${schedule.action}`);
+      } else if(schedule.action === 'TEMP' && schedule.temp){
+        device.acSetTemp = schedule.temp;
+        device.setpoint = schedule.temp;
+        logCommand(schedule.deviceId, 'Scheduled Temperature', schedule.temp + '°C', true);
+        logEvent(`Thực hiện lịch: ${device.name} -> ${schedule.temp}°C`);
+      }
+      
+      // Handle repeat schedules
+      if(schedule.repeat === 'daily'){
+        schedule.datetime += 24 * 60 * 60 * 1000; // Add 1 day
+      } else if(schedule.repeat === 'weekly'){
+        schedule.datetime += 7 * 24 * 60 * 60 * 1000; // Add 1 week
+      } else {
+        schedule.active = false; // One-time schedule
+      }
+      
+    } catch(error) {
+      logEvent(`Lỗi thực hiện lịch ${device.name}: ${error.message}`);
+      schedule.active = false;
+    }
+  });
+}
+
+// ================== KEY MANAGEMENT ==================
+function cleanExpiredKeys(){
+  const now = Date.now();
+  const expiredKeys = state.lockKeys.filter(k => !k.used && k.expiryAt < now);
+  
+  expiredKeys.forEach(key => {
+    key.used = true;
+    const device = state.devices.find(d => d.id === key.deviceId);
+    if(device) {
+      logEvent(`Key hết hạn: ${key.key} cho ${device.name}`);
+    }
+  });
+}
+
+// ================== NOTIFICATION SYSTEM ==================
+function showNotification(message, type = 'info', duration = 3000) {
+  const notification = document.createElement('div');
+  notification.className = `notification notification-${type}`;
+  notification.innerHTML = `
+    <div class="notification-content">
+      <span>${message}</span>
+      <button class="notification-close">&times;</button>
+    </div>
+  `;
+  
+  // Add to page
+  document.body.appendChild(notification);
+  
+  // Auto remove
+  setTimeout(() => {
+    if(notification.parentElement) {
+      notification.remove();
+    }
+  }, duration);
+  
+  // Manual close
+  notification.querySelector('.notification-close').addEventListener('click', () => {
+    notification.remove();
+  });
+}
+
+// ================== ERROR HANDLING ==================
+function handleError(error, context = '') {
+  console.error('SCADA Error:', error, context);
+  logEvent(`Lỗi hệ thống ${context}: ${error.message}`);
+  showNotification(`Lỗi: ${error.message}`, 'error');
+}
+
+// Wrap critical functions with error handling
+const originalLogCommand = logCommand;
+logCommand = function(deviceId, action, value, result = true) {
+  try {
+    return originalLogCommand(deviceId, action, value, result);
+  } catch(error) {
+    handleError(error, 'logCommand');
+  }
+};
+
+setInterval(step,1500);
+
+// ================== RENDER ENTRYPOINTS ==================
+function renderAll(){ 
+  try {
+    renderKPI(); 
+    renderRealtime(); 
+    renderEventLog(); 
+    renderAlarms(); 
+    renderControls(); 
+    renderSystem(); 
+    renderCB(); 
+    renderDeviceAdmin(); 
+    renderRooms(); 
+    renderMapMarkers(); 
+    updateCharts(); 
+    renderSmartCB(); 
+    renderAircon(); 
+    renderSmartLock(); 
+    renderControlOverview();
+    renderCBControl();
+    renderAirconControl(); 
+    renderLockControl();
+    renderManagement();
+    renderReports();
+  } catch(error) {
+    handleError(error, 'renderAll');
+  }
+}
+
+function renderAllPartial(){ 
+  try {
+    renderRealtime(); 
+    renderEventLog(); 
+    renderAlarms(); 
+    renderControls(); 
+    renderCB(); 
+    renderMapMarkers(); 
+    updateCharts(); 
+    renderSmartCB(); 
+    renderAircon(); 
+    renderSmartLock(); 
+    renderControlOverview();
+    // Don't render control pages in partial update for performance
+  } catch(error) {
+    handleError(error, 'renderAllPartial');
+  }
+}
+
+// ================== MISSING RENDER FUNCTIONS ==================
+function renderControls(){
+  const wrap=document.getElementById('controlList');
+  if(!wrap) return; // Element might not exist on current page
+  
+  wrap.innerHTML='';
+  state.devices.forEach(d=>{
+    const card=document.createElement('div'); 
+    card.className='card'; 
+    card.style.minWidth='260px';
+    card.innerHTML=`<h3>${d.name}</h3>
+      <div class="small">${d.type} • ${roomName(d.roomId)}</div>
+      <div class="small">${d.address?('📍 '+d.address):''}</div>
+      <div style="margin-top:6px">Trạng thái: ${renderStatus(d)}</div>
+      <div>Giá trị: <b>${d.value} ${d.unit||''}</b></div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn" onclick="toggleDevice('${d.id}')">Toggle</button>
+        <button class="btn ghost" onclick="resetDevice('${d.id}')">Reset</button>
+      </div>`;
+    wrap.appendChild(card);
+  });
+}
+
+// ================== PERFORMANCE OPTIMIZATIONS ==================
+// Debounce function for frequent updates
+function debounce(func, wait) {
+  let timeout;
+  return function executedFunction(...args) {
+    const later = () => {
+      clearTimeout(timeout);
+      func(...args);
+    };
+    clearTimeout(timeout);
+    timeout = setTimeout(later, wait);
+  };
+}
+
+// Optimized partial renders
+const debouncedRenderRealtime = debounce(renderRealtime, 500);
+const debouncedUpdateCharts = debounce(updateCharts, 1000);
+
+// ================== DATA VALIDATION ==================
+function validateDevice(device) {
+  const requiredFields = ['id', 'name', 'type', 'roomId'];
+  return requiredFields.every(field => device[field] !== undefined && device[field] !== '');
+}
+
+function validateSchedule(schedule) {
+  const requiredFields = ['deviceId', 'action', 'datetime'];
+  return requiredFields.every(field => schedule[field] !== undefined);
+}
+
+function validateKey(key) {
+  return key.key && key.deviceId && key.expiryAt > Date.now();
+}
+
+// ================== ENHANCED LOGGING ==================
+const originalLogEvent = logEvent;
+logEvent = function(text) {
+  try {
+    return originalLogEvent(text);
+  } catch(error) {
+    console.error('Error logging event:', error);
+  }
+};
+
+// ================== BACKUP & RESTORE ==================
+function exportData() {
+  try {
+    const backup = {
+      version: 'v4',
+      timestamp: Date.now(),
+      data: state
+    };
+    
+    const blob = new Blob([JSON.stringify(backup, null, 2)], {type: 'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `scada_backup_${new Date().toISOString().split('T')[0]}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    
+    showNotification('Dữ liệu đã được xuất thành công', 'success');
+  } catch(error) {
+    handleError(error, 'exportData');
+  }
+}
+
+function importData(file) {
+  try {
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        const backup = JSON.parse(e.target.result);
+        if(backup.version && backup.data) {
+          if(confirm('Việc này sẽ ghi đè tất cả dữ liệu hiện tại. Bạn có chắc?')) {
+            state = backup.data;
+            save();
+            renderAll();
+            showNotification('Dữ liệu đã được nhập thành công', 'success');
+            logEvent('Khôi phục dữ liệu từ backup');
+          }
+        } else {
+          throw new Error('File backup không hợp lệ');
+        }
+      } catch(error) {
+        handleError(error, 'importData parsing');
+      }
+    };
+    reader.readAsText(file);
+  } catch(error) {
+    handleError(error, 'importData');
+  }
+}
+
+// ================== ENHANCED DEVICE ACTIONS ==================
+const originalToggleDevice = toggleDevice;
+toggleDevice = function(id) {
+  try {
+    const device = state.devices.find(x => x.id === id);
+    if(!device) throw new Error('Thiết bị không tồn tại');
+    
+    const result = originalToggleDevice(id);
+    showNotification(`${device.name} đã được ${device.status}`, 'success');
+    return result;
+  } catch(error) {
+    handleError(error, 'toggleDevice');
+  }
+};
+
+const originalResetDevice = resetDevice;
+resetDevice = function(id) {
+  try {
+    const device = state.devices.find(x => x.id === id);
+    if(!device) throw new Error('Thiết bị không tồn tại');
+    
+    const result = originalResetDevice(id);
+    showNotification(`${device.name} đã được reset`, 'success');
+    return result;
+  } catch(error) {
+    handleError(error, 'resetDevice');
+  }
+};
+
+// ================== KEYBOARD SHORTCUTS ==================
+document.addEventListener('keydown', function(e) {
+  // Ctrl+S: Save/Export
+  if(e.ctrlKey && e.key === 's') {
+    e.preventDefault();
+    exportData();
+  }
+  
+  // Ctrl+R: Refresh data
+  if(e.ctrlKey && e.key === 'r') {
+    e.preventDefault();
+    renderAll();
+    showNotification('Dữ liệu đã được làm mới', 'info');
+  }
+  
+  // Escape: Close modals
+  if(e.key === 'Escape') {
+    document.querySelectorAll('.modal-backdrop').forEach(modal => {
+      modal.style.display = 'none';
+    });
+  }
+});
+
+// ================== INIT ==================
+window.addEventListener('load',()=>{
+  try {
+    initCharts();
+    if(state.rooms.length===0||state.devices.length===0) loadSample();
+    
+    // Setup event listeners
+    setupEventListeners();
+    
+    renderAll();
+    
+    // default to login if not logged in
+    if(!state.currentUser){ 
+      showPage('login'); 
+    } else { 
+      showPage('dashboard'); 
+      document.getElementById('roleLabel').innerText=state.currentUser.role; 
+      document.getElementById('userInfo').innerText=`${state.currentUser.username} (${state.currentUser.role})`; 
+    }
+    
+    showNotification('SCADA System đã khởi động', 'success');
+    logEvent('Hệ thống khởi động thành công');
+  } catch(error) {
+    handleError(error, 'initialization');
+  }
+});
+
+// ================== EVENT LISTENERS SETUP ==================
+function setupEventListeners() {
+  // Backup/Restore buttons
+  document.getElementById('btnBackup').addEventListener('click', exportData);
+  document.getElementById('btnRestore').addEventListener('click', () => {
+    document.getElementById('fileImport').click();
+  });
+  document.getElementById('fileImport').addEventListener('change', (e) => {
+    if(e.target.files.length > 0) {
+      importData(e.target.files[0]);
+      e.target.value = ''; // Reset file input
+    }
+  });
+  document.getElementById('btnRefresh').addEventListener('click', () => {
+    renderAll();
+    showNotification('Dữ liệu đã được làm mới', 'info');
+  });
+  
+  // Filter event listeners with debouncing
+  const filterRoom = document.getElementById('filterRoom');
+  const filterStatus = document.getElementById('filterStatus');
+  
+  if(filterRoom) filterRoom.addEventListener('change', debounce(renderRealtime, 300));
+  if(filterStatus) filterStatus.addEventListener('change', debounce(renderRealtime, 300));
+  
+  // Auto-save on window close
+  window.addEventListener('beforeunload', () => {
+    save();
+  });
+  
+  // Handle online/offline events
+  window.addEventListener('online', () => {
+    showNotification('Kết nối mạng đã được khôi phục', 'success');
+    logEvent('Kết nối mạng khôi phục');
+  });
+  
+  window.addEventListener('offline', () => {
+    showNotification('Mất kết nối mạng - Chế độ offline', 'warning');
+    logEvent('Mất kết nối mạng');
+  });
+}
+
+// ================== PERFORMANCE MONITORING ==================
+const performanceMonitor = {
+  metrics: {
+    renderTime: 0,
+    dataSize: 0,
+    memoryUsage: 0,
+    lastUpdate: Date.now()
+  },
+  
+  startTimer: function() {
+    return performance.now();
+  },
+  
+  endTimer: function(startTime, operation) {
+    const duration = performance.now() - startTime;
+    this.metrics.renderTime = duration;
+    
+    if(duration > 100) { // Log slow operations
+      logEvent(`Slow operation detected: ${operation} took ${duration.toFixed(2)}ms`);
+    }
+    
+    return duration;
+  },
+  
+  updateMetrics: function() {
+    try {
+      // Calculate data size
+      const dataStr = JSON.stringify(state);
+      this.metrics.dataSize = new Blob([dataStr]).size;
+      
+      // Memory usage (if available)
+      if(performance.memory) {
+        this.metrics.memoryUsage = performance.memory.usedJSHeapSize;
+      }
+      
+      this.metrics.lastUpdate = Date.now();
+      
+      // Show performance warning if needed
+      if(this.metrics.dataSize > 1024 * 1024) { // > 1MB
+        showNotification('Dung lượng dữ liệu lớn, hiệu suất có thể bị ảnh hưởng', 'warning');
+      }
+      
+    } catch(error) {
+      handleError(error, 'performance monitoring');
+    }
+  },
+  
+  getReport: function() {
+    this.updateMetrics();
+    return {
+      renderTime: this.metrics.renderTime.toFixed(2) + 'ms',
+      dataSize: (this.metrics.dataSize / 1024).toFixed(2) + 'KB',
+      memoryUsage: this.metrics.memoryUsage ? 
+        (this.metrics.memoryUsage / 1024 / 1024).toFixed(2) + 'MB' : 'N/A',
+      deviceCount: state.devices.length,
+      roomCount: state.rooms.length,
+      scheduleCount: state.schedules.length,
+      keyCount: state.lockKeys.length,
+      commandCount: state.commands.length
+    };
+  }
+};
+
+// ================== SYSTEM HEALTH CHECK ==================
+function performSystemHealthCheck() {
+  const healthReport = {
+    timestamp: new Date(),
+    status: 'healthy',
+    issues: [],
+    recommendations: []
+  };
+  
+  try {
+    // Check data integrity
+    if(!validateStateIntegrity()) {
+      healthReport.status = 'warning';
+      healthReport.issues.push('Data integrity issues detected');
+    }
+    
+    // Check performance
+    const perfReport = performanceMonitor.getReport();
+    if(parseFloat(perfReport.renderTime) > 500) {
+      healthReport.status = 'warning';
+      healthReport.issues.push('Slow rendering performance');
+      healthReport.recommendations.push('Consider reducing number of devices or charts');
+    }
+    
+    // Check storage usage
+    if(parseFloat(perfReport.dataSize) > 512) { // > 512KB
+      healthReport.status = 'warning';
+      healthReport.issues.push('High data storage usage');
+      healthReport.recommendations.push('Clean up old commands and expired schedules');
+    }
+    
+    // Check for offline devices
+    const offlineDevices = state.devices.filter(d => !d.status).length;
+    if(offlineDevices > state.devices.length * 0.3) { // > 30% offline
+      healthReport.status = 'warning';
+      healthReport.issues.push(`${offlineDevices} devices offline`);
+      healthReport.recommendations.push('Check device connectivity');
+    }
+    
+    // Check for expired items
+    const now = new Date();
+    const expiredKeys = state.lockKeys.filter(k => new Date(k.expiresAt) < now).length;
+    if(expiredKeys > 0) {
+      healthReport.issues.push(`${expiredKeys} expired keys found`);
+      healthReport.recommendations.push('Clean up expired keys');
+    }
+    
+    logEvent(`System health check: ${healthReport.status} - ${healthReport.issues.length} issues found`);
+    return healthReport;
+    
+  } catch(error) {
+    handleError(error, 'system health check');
+    healthReport.status = 'error';
+    healthReport.issues.push('Health check failed');
+    return healthReport;
+  }
+}
+
+// ================== AUTO MAINTENANCE ==================
+function performAutoMaintenance() {
+  try {
+    logEvent('Starting automatic maintenance...');
+    
+    // Clean up data
+    validateStateIntegrity();
+    
+    // Update performance metrics
+    performanceMonitor.updateMetrics();
+    
+    // Save data
+    save();
+    
+    // Health check
+    const health = performSystemHealthCheck();
+    
+    showNotification(`Bảo trì tự động hoàn tất - Trạng thái: ${health.status}`, 
+                     health.status === 'healthy' ? 'success' : 'warning');
+    
+    return true;
+  } catch(error) {
+    handleError(error, 'auto maintenance');
+    return false;
+  }
+}
+
+// Schedule auto maintenance every 30 minutes
+setInterval(performAutoMaintenance, 30 * 60 * 1000);
+
+// ================== FINAL SYSTEM INITIALIZATION ==================
+function finalizeSystem() {
+  try {
+    // Validate all components
+    validateStateIntegrity();
+    
+    // Initialize performance monitoring
+    performanceMonitor.updateMetrics();
+    
+    // Setup periodic tasks
+    setInterval(() => {
+      if(state.currentUser) {
+        simulateDeviceData();
+        updateCharts();
+      }
+    }, 5000);
+    
+    // Initial health check
+    setTimeout(() => {
+      const health = performSystemHealthCheck();
+      if(health.status !== 'healthy') {
+        console.warn('System health issues detected:', health);
+      }
+    }, 2000);
+    
+    logEvent('SCADA System fully initialized and operational');
+    return true;
+    
+  } catch(error) {
+    handleError(error, 'system finalization');
+    return false;
+  }
+}
+
+// Auto-finalize when everything is ready
+window.addEventListener('load', () => {
+  setTimeout(finalizeSystem, 1000);
+});
+</script>
+</body>
+</html>
